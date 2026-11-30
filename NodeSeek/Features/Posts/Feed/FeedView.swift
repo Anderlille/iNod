@@ -63,9 +63,15 @@ struct FeedView: View {
         self.isLinkedPage = isLinkedPage
         self.selectedPostID = selectedPostID
         self.scrollToTopRequest = scrollToTopRequest
-        _category = State(initialValue:initialCategory); _sort = State(initialValue:initialSort)
+        _category = State(initialValue:initialCategory)
+        let remembered = UserDefaults.standard.string(forKey: Self.sortKey).flatMap(FeedSort.init(rawValue:))
+        _sort = State(initialValue: Self.remembersSort(isSearch: isSearch, isLinkedPage: isLinkedPage) ? remembered ?? initialSort : initialSort)
         _query = State(initialValue:initialQuery); _submittedQuery = State(initialValue:initialQuery)
     }
+
+    private static let sortKey = "feed.sort"
+    /// The community home keeps the last sort across launches; search and linked pages follow the sort in their link.
+    private static func remembersSort(isSearch: Bool, isLinkedPage: Bool) -> Bool { !isSearch && !isLinkedPage }
 
     private var requestKey: String { "\(showsBlocked)|\(category)|\(sort.rawValue)|\(submittedQuery)|\(refreshID)|\(account.revision)" }
     private var feedKind: String { showsBlocked ? "feed-including-blocked" : "feed" }
@@ -124,6 +130,11 @@ struct FeedView: View {
         #endif
         .onSubmit(of: .search, submitSearch)
         .onChange(of: query) { if query.isEmpty { submittedQuery = "" } }
+        .onChange(of: sort) {
+            if Self.remembersSort(isSearch: isSearch, isLinkedPage: isLinkedPage) {
+                UserDefaults.standard.set(sort.rawValue, forKey: Self.sortKey)
+            }
+        }
         .refreshable { await load(reset: true, force: true) }
         .menuRefreshable { await load(reset: true, force: true) }
         .task(id: requestKey) { await load(reset: true) }

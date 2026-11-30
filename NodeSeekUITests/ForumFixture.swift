@@ -28,8 +28,9 @@ enum ForumFixture {
         if opensThread { app.launchEnvironment["NODESEEK_UI_TEST_OPEN_POST"] = "\(threadID)" }
         if opensSidebar { app.launchArguments.append("--ui-test-open-sidebar") }
         if opensConversation { app.launchEnvironment["NODESEEK_UI_TEST_OPEN_CONVERSATION"] = "\(peerID):\(peerName)" }
-        // `appearance` is the in-app appearance setting; an argument sets it for this launch only.
-        app.launchArguments += ["-appearance", dark ? "dark" : "light"] + extraArguments
+        // `appearance` is the in-app appearance setting and `feed.sort` the community feed's saved sort;
+        // an argument sets each for this launch only, so a sort another test saved doesn't carry over.
+        app.launchArguments += ["-appearance", dark ? "dark" : "light", "-feed.sort", "replyTime"] + extraArguments
         app.launch()
         return app
     }
@@ -198,6 +199,7 @@ enum ForumFixture {
         let unreadMessages = showsUnreadMessage ? 1 : 0
         let responses: [String: [String: Any]] = [
             "https://www.nodeseek.com/?sortBy=replyTime": ["posts": posts, "hasNextPage": false],
+            "https://www.nodeseek.com/?sortBy=postTime": ["posts": posts, "hasNextPage": false],
             "/api/content/list-categories": ["success": true, "data": []],
             "/api/notification/unread-count": ["unreadCount": ["all": notices.count + unreadMessages, "message": unreadMessages]],
             "/api/notification/reply-to-me/list": ["items": notices, "hasNext": false],
