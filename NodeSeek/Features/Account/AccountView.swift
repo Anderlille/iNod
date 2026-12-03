@@ -7,14 +7,17 @@ struct AccountView: View {
     @Environment(\.openURL) private var openURL
     @State private var showsVerification = false
     @State private var showsSignIn = false
+    private let contributors = ContributorDirectory.shared
 
     var body: some View {
         List {
             if let user = account.user {
                 Section {
-                    Button { openURL(user.spaceURL()) } label: { AccountIdentityHeader(user: user) }
-                        .buttonStyle(.seekRow).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
+                    Button { openURL(user.spaceURL()) } label: {
+                        AccountIdentityHeader(user: user, isContributor: contributors.contains(name: user.name))
+                    }
+                    .buttonStyle(.seekRow).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
                 }
                 Section {
                     AccountNavigationRow(title: "收藏", symbol: .inkSavedCollection, destination: .content(.collections))
@@ -110,11 +113,20 @@ struct AccountView: View {
         .seekGroupedList()
         .navigationTitle("我的")
         .navigationBarTitleDisplayMode(.inline)
-        .refreshable { await account.refresh(force: true) }
-        .menuRefreshable { await account.refresh(force: true) }
+        .refreshable { await refresh() }
+        .menuRefreshable { await refresh() }
         .task { await account.refresh() }
+        .task { await contributors.refresh() }
         .sheet(isPresented: $showsVerification) { WebsiteView(initialURL: NodeSeekRoute.home.url) }
         .sheet(isPresented: $showsSignIn) { SignInView() }
+    }
+}
+
+extension AccountView {
+    private func refresh() async {
+        async let contributorsRead: Void = contributors.refresh(force: true)
+        await account.refresh(force: true)
+        await contributorsRead
     }
 }
 
