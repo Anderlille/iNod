@@ -1,4 +1,4 @@
-public struct DirectMessage: Decodable, Identifiable, Sendable {
+public struct DirectMessage: Decodable, Equatable, Identifiable, Sendable {
     public let id: Int
     public let senderID: Int
     public let receiverID: Int

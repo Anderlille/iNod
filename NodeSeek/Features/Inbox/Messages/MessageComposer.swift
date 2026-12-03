@@ -2,7 +2,6 @@ import SwiftUI
 
 struct MessageComposer: View {
     @Binding var text: String
-    let isBusy: Bool
     let canSend: Bool
     var focus: FocusState<Bool>.Binding
     let onStickers: () -> Void
@@ -26,7 +25,6 @@ struct MessageComposer: View {
                         .glassEffect(.regular, in: .circle)
                 }
                 .menuOrder(.fixed)
-                .disabled(isBusy)
 
                 TextField("写私信", text: $text, axis: .vertical)
                     .accessibilityLabel("写私信")
@@ -35,11 +33,10 @@ struct MessageComposer: View {
                     .padding(.horizontal, 15)
                     .padding(.vertical, 10)
                     .frame(minHeight: 44)
-                    .disabled(isBusy)
-                    .glassEffect(.regular.interactive(!isBusy), in: .rect(cornerRadius: 22))
+                    .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 22))
 
                 Button(action: onSend) {
-                    Label(isBusy ? "发送中" : "发送", image: .inkSendMail)
+                    Label("发送", image: .inkSendMail)
                         .labelStyle(.iconOnly)
                         .font(.body.weight(.semibold))
                         .foregroundStyle(canSend ? Color.seekButtonIconOnFill : .seekButtonIcon)
@@ -47,7 +44,7 @@ struct MessageComposer: View {
                         .contentShape(.circle)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(isBusy ? "发送中" : "发送")
+                .accessibilityLabel("发送")
                 .disabled(!canSend)
                 .glassEffect(.regular.tint(canSend ? Color.seekInk : nil).interactive(canSend), in: .circle)
             }

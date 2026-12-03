@@ -8,7 +8,7 @@ struct ConversationView: View {
     @Environment(AccountSession.self) private var account
     @Environment(\.scenePhase) private var scenePhase
     @State private var loadID: UUID?
-    @State private var isSending = false
+    private var outbox: ConversationOutbox? { account.inbox.outboxes[peer.id] }
     @State private var error: LoadFailure?
     private var conversation: ConversationData? { account.inbox.conversations[peer.id] }
     @State private var draft = MessageDraft()
@@ -17,7 +17,8 @@ struct ConversationView: View {
     @State private var isVisible = false
     @State private var isNearBottom = true
     @State private var hasNewMessages = false
-    @State private var scrollAfterSend = false
+    @State private var visibleIDs: Set<Int> = []
+    @State private var sendCount = 0
     @State private var showsPreview = false
     @State private var showsStickers = false
     @FocusState private var isFocused: Bool
@@ -27,18 +28,21 @@ struct ConversationView: View {
     var body: some View {
         let peerName = conversation?.peer.name ?? peer.name
 
-        AccountDataView(value: conversation, error: error, isBusy: loadID != nil || isSending,
+        AccountDataView(value: conversation, error: error, isBusy: loadID != nil,
                         margins: .keepsGutter, in: .scrollView,
                         retry: { await refreshManually() }) { data in
             ScrollViewReader { proxy in
                 ScrollView {
-                    ConversationTimeline(messages: data.items, userID: userID)
+                    ConversationTimeline(messages: data.items, userID: userID, outbox: outbox,
+                                         visibilityChanged: updateVisibility) { row in
+                        account.inbox.retryMessage(row, peerID: peer.id, userID: userID)
+                    }
                 }
                 .defaultScrollAnchor(.bottom)
                 .defaultScrollAnchor(isNearBottom ? .bottom : .top, for: .sizeChanges)
                 .scrollEdgeEffectStyle(.soft, for: .bottom)
                 .overlay {
-                    if data.items.isEmpty {
+                    if data.items.isEmpty, outbox?.messages.isEmpty != false {
                         ContentUnavailableView("暂无消息", image: .inkEmptyConversation)
                     }
                 }
@@ -48,17 +52,20 @@ struct ConversationView: View {
                         - geometry.contentOffset.y - geometry.containerSize.height <= 80
                 } action: { _, near in
                     isNearBottom = near
-                    if near { hasNewMessages = false }
+                }
+                .onChange(of: sendCount) {
+                    proxy.scrollTo("conversation-bottom", anchor: .bottom)
+                    hasNewMessages = false
                 }
                 .onChange(of: data.items.last?.id, initial: true) { oldID, newID in
                     guard newID != nil else { return }
-                    if oldID == nil || isNearBottom || scrollAfterSend {
+                    if oldID == nil || isNearBottom || oldID.map(visibleIDs.contains) == true {
                         proxy.scrollTo("conversation-bottom", anchor: .bottom)
-                        hasNewMessages = false; scrollAfterSend = false
-                    } else { hasNewMessages = true }
+                        hasNewMessages = false
+                    } else if data.items.last?.receiverID == userID { hasNewMessages = true }
                 }
                 .overlay(alignment: .bottom) {
-                    if hasNewMessages {
+                    if hasNewMessages, let last = data.items.last, !visibleIDs.contains(last.id) {
                         Button("新消息", image: .inkNewMessage) {
                             proxy.scrollTo("conversation-bottom", anchor: .bottom)
                             hasNewMessages = false
@@ -68,13 +75,13 @@ struct ConversationView: View {
             }
         }
         .navigationTitle(peerName)
-        .safeAreaBar(edge: .bottom, spacing: 0) {
-            MessageComposer(text: $draft.content, isBusy: isSending,
-                canSend: !isSending && !messageText.isEmpty && conversation != nil && account.user?.id == userID,
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            MessageComposer(text: $draft.content,
+                canSend: outbox?.isSending == false && !messageText.isEmpty && conversation != nil && account.user?.id == userID,
                 focus: $isFocused,
                 onStickers: { isFocused = false; showsStickers = true },
                 onPreview: { isFocused = false; showsPreview = true },
-                onSend: { Task { await send() } })
+                onSend: send)
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -100,20 +107,24 @@ struct ConversationView: View {
             hasLoadedOnce = true
             await load(force: shouldForce, replacingCurrentLoad: true)
             while !Task.isCancelled {
-                do { try await Task.sleep(for: .seconds(10)) } catch { return }
+                do { try await Task.sleep(for: .seconds(error == nil ? 4 : 15)) } catch { return }
                 guard !Task.isCancelled, scenePhase.isPollingActive else { continue }
-                if !isSending { await load(force: true) }
+                await load(force: true)
             }
         }
         .onChange(of: scenePhase) { previous, phase in
-            if previous != .active, phase == .active, isVisible, hasLoadedOnce, !isSending {
+            if previous != .active, phase == .active, isVisible, hasLoadedOnce {
                 Task { await load(force: true) }
             }
         }
-        .onChange(of: account.inbox.unreadCount) { previous, count in
-            if count > previous, isVisible, !isSending {
+        .onChange(of: account.inbox.unreadMessageCount) { previous, count in
+            if count > previous, isVisible {
                 Task { await load(force: true) }
             }
+        }
+        .task(id: visibleIDs) {
+            do { try await Task.sleep(for: .milliseconds(150)) } catch { return }
+            await markVisibleRead()
         }
         .refreshable { await refreshManually() }
         .sheet(isPresented: $showsPreview) {
@@ -127,8 +138,16 @@ struct ConversationView: View {
         .sheet(isPresented: $showsStickers) { StickerPickerView { sticker in draft.content += ":\(sticker.code):" } }
     }
 
+    private func updateVisibility(_ id: Int, _ visible: Bool) {
+        if visible {
+            visibleIDs.insert(id)
+            if id == conversation?.items.last?.id { hasNewMessages = false }
+        } else {
+            visibleIDs.remove(id)
+        }
+    }
+
     private func refreshManually() async {
-        guard !isSending else { return }
         await load(force: true, replacingCurrentLoad: true)
     }
 
@@ -149,34 +168,24 @@ struct ConversationView: View {
         }
         guard loadID == id else { return }
         loadID = nil
-        guard !Task.isCancelled, isVisible, scenePhase == .active, account.revision == revision else { return }
+        await markVisibleRead()
+    }
+
+    private func markVisibleRead() async {
+        guard !visibleIDs.isEmpty, !Task.isCancelled, isVisible, scenePhase == .active, account.user?.id == userID else { return }
+        let revision = account.revision
         do {
-            try await account.inbox.markConversationRead(peerID: peer.id, userID: userID)
+            try await account.inbox.markConversationRead(visibleIDs: visibleIDs, peerID: peer.id, userID: userID)
         } catch is CancellationError {
         } catch {
             if loadID == nil, account.revision == revision, !Task.isCancelled { self.error = LoadFailure(error) }
         }
     }
 
-    private func send() async {
-        let text = messageText
-        guard !text.isEmpty, !isSending, conversation != nil, account.user?.id == userID, peer.id != userID else { return }
-        isSending = true
-        error = nil
-        let revision = account.revision
-        do {
-            defer { isSending = false }
-            try await account.inbox.send(text, markdown: true, peerID: peer.id, userID: userID)
-            guard account.revision == revision else { return }
-            draft.content = ""
-            MessageDraftStore.save(draft, ownerID: userID, peerID: peer.id)
-            scrollAfterSend = true
-        } catch is CancellationError {
-            return
-        } catch {
-            if account.revision == revision { self.error = LoadFailure(error) }
-            return
-        }
-        await load(force: true, replacingCurrentLoad: true)
+    private func send() {
+        guard account.inbox.sendMessage(messageText, peerID: peer.id, userID: userID) != nil else { return }
+        draft.content = ""
+        MessageDraftStore.save(draft, ownerID: userID, peerID: peer.id)
+        sendCount += 1
     }
 }

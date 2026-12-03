@@ -34,7 +34,7 @@ struct InboxServiceTests {
         try await inbox.loadThreads(userID: 1)
         site.failUnreadRefresh = true
 
-        try await inbox.markConversationRead(peerID: 2, userID: 1)
+        try await inbox.markConversationRead(visibleIDs: [10], peerID: 2, userID: 1)
 
         #expect(site.markedIDs == [10])
         #expect(inbox.conversations[2]?.items.first?.viewed == true)
@@ -45,6 +45,62 @@ struct InboxServiceTests {
         #expect(inbox.unreadCount == 3)
     }
 
+    @Test func explicitRetrySubmitsOriginalTextOnce() async throws {
+        let site = try TestInboxWebsite()
+        let inbox = InboxService(website: site)
+        inbox.reset(userID: 1, unreadCount: 0)
+        try await inbox.loadConversation(peerID: 2, userID: 1)
+        site.rejectSend = true
+        let send = try #require(inbox.sendMessage("原文", peerID: 2, userID: 1))
+        await send.value
+        let failed = try #require(inbox.outboxes[2]?.messages.first)
+        site.rejectSend = false
+        let retry = try #require(inbox.retryMessage(failed, peerID: 2, userID: 1))
+        #expect(inbox.retryMessage(failed, peerID: 2, userID: 1) == nil)
+        await retry.value
+        #expect(site.sent == ["原文", "原文"])
+        #expect(inbox.outboxes[2]?.messages.first?.delivery == .confirmed)
+    }
+
+    @Test func unreadOutsideTheViewportStaysUnread() async throws {
+        let site = try TestInboxWebsite()
+        let inbox = InboxService(website: site)
+        inbox.reset(userID: 1, unreadCount: 4)
+        try await inbox.loadConversation(peerID: 2, userID: 1)
+        try await inbox.markConversationRead(visibleIDs: [11, 12], peerID: 2, userID: 1)
+        #expect(site.markedIDs == nil)
+        #expect(inbox.conversations[2]?.items.first?.viewed == false)
+    }
+
+    @Test func identicalMessagesEachNeedTheirOwnNewServerID() throws {
+        let outbox = ConversationOutbox(userID: 1, peerID: 2, defaults: nil)
+        let first = outbox.append("Hello", afterID: 9)
+        outbox.setDelivery(.confirmed, for: first.id)
+        let second = outbox.append("Hello", afterID: 9)
+        let data = try JSONDecoder().decode(ConversationData.self, from: Data(#"""
+        {"peer":{"id":2,"name":"Reader"},"items":[
+          {"id":9,"senderID":1,"receiverID":2,"content":"Hello","createdAt":"","isMarkdown":true,"viewed":true},
+          {"id":10,"senderID":2,"receiverID":1,"content":"Hello","createdAt":"","isMarkdown":true,"viewed":true},
+          {"id":11,"senderID":1,"receiverID":2,"content":"Hello","createdAt":"","isMarkdown":true,"viewed":true}]}
+        """#.utf8))
+        outbox.reconcile(data, userID: 1)
+        outbox.reconcile(data, userID: 1)
+        #expect(outbox.messages.map(\.id) == [second.id])
+    }
+
+    @Test func interruptedMessagesSurviveRelaunchAndStayWithTheirAccount() throws {
+        let name = "inbox-tests-" + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let first = ConversationOutbox(userID: 1, peerID: 2, defaults: defaults)
+        let row = first.append("Hello", afterID: 10)
+        let reopened = ConversationOutbox(userID: 1, peerID: 2, defaults: defaults)
+        #expect(reopened.messages.first?.delivery == .failed("上次发送未确认"))
+        #expect(ConversationOutbox(userID: 3, peerID: 2, defaults: defaults).messages.isEmpty)
+        reopened.discardFailure(row.id)
+        #expect(ConversationOutbox(userID: 1, peerID: 2, defaults: defaults).messages.isEmpty)
+    }
+
     @Test func rejectedReadKeepsExistingUnreadState() async throws {
         let site = try TestInboxWebsite()
         let inbox = InboxService(website: site)
@@ -53,7 +109,7 @@ struct InboxServiceTests {
         try await inbox.loadThreads(userID: 1)
         site.failMarkRead = true
 
-        await #expect(throws: TestInboxWebsite.Failure.self) { try await inbox.markConversationRead(peerID: 2, userID: 1) }
+        await #expect(throws: TestInboxWebsite.Failure.self) { try await inbox.markConversationRead(visibleIDs: [10], peerID: 2, userID: 1) }
         #expect(inbox.conversations[2]?.items.first?.viewed == false)
         #expect(inbox.threads?.items.first?.viewed == false)
         #expect(inbox.unreadCount == 4)
@@ -69,7 +125,7 @@ struct InboxServiceTests {
         let pending = await site.pauseNextThreadsRead {
             try await inbox.loadThreads(userID: 1, force: true)
         }
-        try await inbox.markConversationRead(peerID: 2, userID: 1)
+        try await inbox.markConversationRead(visibleIDs: [10], peerID: 2, userID: 1)
         site.resumeThreadsRead()
 
         try await pending.value
@@ -86,7 +142,7 @@ struct InboxServiceTests {
         let pending = await site.pauseNextConversationRead {
             try await inbox.loadConversation(peerID: 3, userID: 1)
         }
-        try await inbox.markConversationRead(peerID: 2, userID: 1)
+        try await inbox.markConversationRead(visibleIDs: [10], peerID: 2, userID: 1)
         site.resumeConversationRead()
 
         try await pending.value
@@ -141,7 +197,10 @@ struct InboxServiceTests {
         try await inbox.loadThreads(userID: 1)
         site.failThreadsRead = true
 
-        try await inbox.send("你好", markdown: false, peerID: 2, userID: 1)
+        try await inbox.loadConversation(peerID: 2, userID: 1)
+        let send = try #require(inbox.sendMessage("你好", peerID: 2, userID: 1))
+        await send.value
+        #expect(inbox.outboxes[2]?.messages.first?.delivery == .confirmed)
 
         #expect(site.sent == ["你好"])
         #expect(inbox.threads?.items.count == 1)
@@ -210,6 +269,7 @@ private final class TestInboxWebsite: InboxWebsite {
     var failThreadsRead = false
     var markedIDs: [Int]?
     var sent: [String] = []
+    var rejectSend = false
 
     init() throws {
         conversationValue = try JSONDecoder().decode(ConversationData.self, from: Data(#"""
@@ -294,5 +354,8 @@ private final class TestInboxWebsite: InboxWebsite {
         threadsValue = AccountPage(items: items, hasNext: threadsValue.hasNext, cursor: threadsValue.cursor)
     }
 
-    func sendMessage(_ content: String, markdown: Bool, peerID: Int, userID: Int) async throws { sent.append(content) }
+    func sendMessage(_ content: String, markdown: Bool, peerID: Int, userID: Int) async throws {
+        sent.append(content)
+        if rejectSend { throw Failure.network }
+    }
 }
