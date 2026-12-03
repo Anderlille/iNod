@@ -2,19 +2,21 @@ import NodeSeekCore
 import SwiftUI
 
 struct MessageBubble: View {
-    let message: DirectMessage
+    let content: String
+    let isMarkdown: Bool
+    let identifier: String
     let own: Bool
-    let date: Date?
+    let label: Text?
     let joinsPrevious: Bool
     let joinsNext: Bool
 
     var body: some View {
         Group {
-            if message.isMarkdown {
-                ForumMarkdown(markdown: message.content, spacing: 8, expandsText: false, trailingLabel: time)
+            if isMarkdown {
+                ForumMarkdown(markdown: content, spacing: 8, expandsText: false, trailingLabel: caption)
             } else {
                 let text = Text(ForumText.attributed(plainText, markdown: false))
-                TextWithTrailingLabel(text: text, label: time)
+                TextWithTrailingLabel(text: text, label: caption)
             }
         }
         .padding(.horizontal, 11)
@@ -25,7 +27,7 @@ struct MessageBubble: View {
                 .overlay { if own { bubbleShape.fill(Color.seekGreen.opacity(0.13)) } }
                 #if DEBUG
                 // Selectable text widens the bubble's outer accessibility frame on Mac; expose the visual bubble bounds for layout tests.
-                .overlay { Color.clear.accessibilityElement().accessibilityIdentifier("message-\(message.id)") }
+                .overlay { Color.clear.accessibilityElement().accessibilityIdentifier(identifier) }
                 #endif
         }
         .frame(maxWidth: 500, alignment: own ? .trailing : .leading)
@@ -34,16 +36,11 @@ struct MessageBubble: View {
     }
 
     private var plainText: String {
-        let content = message.content
         guard let lastCharacter = content.lastIndex(where: { !$0.isNewline }) else { return "" }
         return String(content[...lastCharacter])
     }
 
-    private var time: Text? {
-        guard !message.createdAt.isEmpty else { return nil }
-        let text = date.map { Text($0, format: .dateTime.hour().minute()) } ?? Text(verbatim: message.createdAt)
-        return text.font(.caption).foregroundStyle(.secondary)
-    }
+    private var caption: Text? { label?.font(.caption).foregroundStyle(.secondary) }
 
     private var bubbleShape: UnevenRoundedRectangle {
         let top: CGFloat = joinsPrevious ? 5 : 16

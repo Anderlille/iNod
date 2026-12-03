@@ -37,6 +37,13 @@ public final class AccountSession {
     struct UITestWebsite: Decodable {
         let authentication: AuthenticationSnapshot
         let responses: [String: Data]
+        let responseSteps: [String: [ResponseStep]]?
+        struct ResponseStep: Decodable {
+            let data: Data?
+            let delayMilliseconds: Int?
+            let error: String?
+            let subsequentResponses: [String: Data]?
+        }
         let nodeImageKey: String?
         let replyDraft: ReplyDraft?
 
@@ -51,6 +58,7 @@ public final class AccountSession {
         NodeImageKeyStore.configureForUITests(userID: fixture.authentication.user?.id, key: fixture.nodeImageKey)
         let website = SiteDataStore(disk: nil) { fixture.authentication }
         website.responsesForUITests = fixture.responses
+        website.responseStepsForUITests = fixture.responseSteps ?? [:]
         if let reply = fixture.replyDraft, let owner = fixture.authentication.user {
             EditorDraftStore.save(EditorDraft(content: reply.content), ownerID: owner.id, mode: .reply(postID: reply.postID))
         }
@@ -69,7 +77,7 @@ public final class AccountSession {
     init(website: SiteDataStore, loadAuthentication: @escaping @MainActor (Bool) async throws -> AuthenticationSnapshot) {
         self.website = website
         self.loadAuthentication = loadAuthentication
-        inbox = InboxService(website: website)
+        inbox = InboxService(website: website, outboxDefaults: .standard)
         collections = CollectionsService { userID, postID, collected in
             try await website.setCollected(collected, postID: postID, userID: userID)
         }

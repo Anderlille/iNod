@@ -1,4 +1,4 @@
-public struct ConversationData: Decodable, Sendable {
+public struct ConversationData: Decodable, Equatable, Sendable {
     public let peer: MessageRecipient
     public var items: [DirectMessage]
 

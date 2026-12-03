@@ -6,6 +6,19 @@ public final class SiteDataStore {
     let reader: SiteReader
     #if DEBUG
     var responsesForUITests: [String: Data]?
+    var responseStepsForUITests: [String: [AccountSession.UITestWebsite.ResponseStep]] = [:]
+
+    private func testResponse(_ key: String, fallback: Data?) async throws -> Data {
+        if let step = responseStepsForUITests[key]?.first {
+            responseStepsForUITests[key]?.removeFirst()
+            if let delay = step.delayMilliseconds { try await Task.sleep(for: .milliseconds(delay)) }
+            if let error = step.error { throw SiteError.message(error) }
+            for (path, data) in step.subsequentResponses ?? [:] { responsesForUITests?[path] = data }
+            if let data = step.data { return data }
+        }
+        guard let fallback else { throw SiteError.message("Missing UI test response for \(key)") }
+        return fallback
+    }
     #endif
     private let loadAuthentication: @MainActor () async throws -> AuthenticationSnapshot
     private var cache = ResponseCache<SiteRequestKey>()
@@ -213,9 +226,8 @@ public final class SiteDataStore {
         let result: Value
         #if DEBUG
         if let responsesForUITests {
-            guard let data = responsesForUITests["POST \(path)"] ?? responsesForUITests[path] else {
-                throw SiteError.message("Missing UI test response for POST \(path)")
-            }
+            let key = "POST \(path)"
+            let data = try await testResponse(key, fallback: responsesForUITests[key] ?? responsesForUITests[path])
             result = try JSONDecoder().decode(Value.self, from: data)
         } else {
             result = try await send()
@@ -311,9 +323,7 @@ public final class SiteDataStore {
                                          validate: ((Value) throws -> Void)? = nil) async throws -> Value {
         #if DEBUG
         if let responsesForUITests {
-            guard let data = responsesForUITests[key.path] else {
-                throw SiteError.message("Missing UI test response for \(key.path)")
-            }
+            let data = try await testResponse(key.path, fallback: responsesForUITests[key.path])
             return try JSONDecoder().decode(Value.self, from: data)
         }
         #endif

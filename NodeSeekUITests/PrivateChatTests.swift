@@ -1,0 +1,145 @@
+import XCTest
+
+@MainActor
+final class PrivateChatTests: XCTestCase {
+    private let owner = Int.random(in: 100_000...999_999)
+    private let peer = ForumFixture.peerID
+    private var path: String { "/api/notification/message/with/\(peer)" }
+    private let post = "POST /api/notification/message/send"
+
+    override func setUpWithError() throws { continueAfterFailure = false }
+
+    private func conversation(count: Int, incoming: Bool = false, receipt: Bool = false, sent: Bool = false) throws -> Data {
+        var rows: [[String: Any]] = (1...count).map { id in
+            ["id": id, "senderID": id.isMultiple(of: 2) ? owner : peer, "receiverID": id.isMultiple(of: 2) ? peer : owner,
+             "content": "这是一条用来检查聊天位置的消息，第 \(id) 条。", "isMarkdown": false,
+             "createdAt": "2026-12-03T05:00:00Z", "viewed": true]
+        }
+        if incoming {
+            rows.append(["id": 9001, "senderID": peer, "receiverID": owner, "content": "来信测试", "isMarkdown": false,
+                         "createdAt": "2026-12-03T06:00:00Z", "viewed": receipt])
+        }
+        if receipt {
+            // Old rows also expose the receipt so the test can detect an early write while scrolled away.
+            for i in rows.indices where i < count { rows[i]["content"] = "官网已收到已读请求" }
+            // The fake site acknowledges the read receipt in a follow-up message.
+            rows.append(["id": 9003, "senderID": peer, "receiverID": owner, "content": "已收到阅读回执", "isMarkdown": false,
+                         "createdAt": "2026-12-03T06:01:00Z", "viewed": true])
+        }
+        if sent {
+            rows.append(["id": 9002, "senderID": owner, "receiverID": peer, "content": "smooth-send", "isMarkdown": true,
+                         "createdAt": "2026-12-03T06:00:00Z", "viewed": true])
+        }
+        return try JSONSerialization.data(withJSONObject: ["peer": ["id": peer, "name": ForumFixture.peerName], "items": rows])
+    }
+
+    private func launch(count: Int = 4, incoming: Bool = false, steps: [String: [[String: Any]]] = [:]) throws -> XCUIApplication {
+        let success = Data(#"{"success":true}"#.utf8)
+        var steps = steps
+        if incoming {
+            steps[path] = [["data": try conversation(count: count).base64EncodedString()],
+                           ["delayMilliseconds": 1200]]
+        }
+        let app = ForumFixture.launch(opensConversation: true, signedInAsAuthor: true, authorID: owner,
+                                     assetResponses: [path: try conversation(count: count, incoming: incoming), post: success,
+                                                      "POST /api/notification/message/markViewed": success], responseSteps: steps)
+        XCTAssertTrue(ForumFixture.element("message-\(count)", in: app).waitForExistence(timeout: 12), app.debugDescription)
+        return app
+    }
+
+    private func editor(_ app: XCUIApplication) -> XCUIElement {
+        let types = [XCUIElement.ElementType.textView, .textField].map(\.rawValue)
+        return app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND elementType IN %@", "写私信", types)).firstMatch
+    }
+
+    private func startSending(in app: XCUIApplication) {
+        let field = editor(app)
+        field.tap()
+        field.typeText("smooth-send")
+        app.buttons["发送"].tap()
+    }
+
+    func testSlowSendKeepsKeyboardAndNextDraft() throws {
+        let app = try launch(steps: [post: [["delayMilliseconds": 6500]]])
+        startSending(in: app)
+        XCTAssertTrue(ForumFixture.element("outgoing-message", in: app).waitForExistence(timeout: 2))
+        XCTAssertTrue(editor(app).isEnabled)
+        XCTAssertTrue(app.keyboards.firstMatch.exists)
+        capture("发送等待中", app)
+        editor(app).typeText("next draft")
+        let send = app.buttons["发送"]
+        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: send)
+        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 10), .completed)
+        XCTAssertEqual(editor(app).value as? String, "next draft")
+    }
+
+    func testRetryResendsOriginalWithoutOverwritingNextDraft() throws {
+        try checkRetry { _, button in button.tap() }
+    }
+
+    func testRetryAtItsVisiblePositionWithKeyboardOpen() throws {
+        try checkRetry { app, button in
+            let frame = button.frame
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            origin.withOffset(CGVector(dx: frame.midX - app.frame.minX, dy: frame.midY - app.frame.minY)).tap()
+        }
+    }
+
+    private func checkRetry(tap: (XCUIApplication, XCUIElement) -> Void) throws {
+        let acknowledged = try conversation(count: 4, sent: true).base64EncodedString()
+        let app = try launch(steps: [post: [["error": "本次测试发送失败"], ["subsequentResponses": [path: acknowledged]]]])
+        startSending(in: app)
+        XCTAssertTrue(app.staticTexts["本次测试发送失败"].waitForExistence(timeout: 4))
+        let field = editor(app)
+        field.typeText("another draft")
+        let keyboard = app.keyboards.firstMatch
+        let retry = app.buttons["重试"]
+        // typeText can return before the software keyboard has finished moving the scroll view.
+        // Wait until the action and the composer are both above the on-screen keyboard.
+        let ready = NSPredicate { _, _ in
+            guard keyboard.exists, retry.isHittable else { return false }
+            let keys = keyboard.frame.intersection(app.frame)
+            return !keys.isEmpty && field.frame.maxY <= keys.minY && retry.frame.maxY <= field.frame.minY
+        }
+        let positioned = XCTNSPredicateExpectation(predicate: ready, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [positioned], timeout: 8), .completed, app.debugDescription)
+        tap(app, retry)
+        XCTAssertTrue(ForumFixture.element("message-9002", in: app).waitForExistence(timeout: 6), app.debugDescription)
+        XCTAssertFalse(ForumFixture.element("outgoing-message", in: app).exists)
+        XCTAssertEqual(editor(app).value as? String, "another draft")
+    }
+
+    func testIncomingAtBottomHasNoJumpButton() throws {
+        let app = try launch(incoming: true)
+        let incoming = ForumFixture.element("message-9001", in: app)
+        XCTAssertTrue(incoming.waitForExistence(timeout: 8))
+        XCTAssertTrue(incoming.isHittable)
+        XCTAssertTrue(app.buttons["新消息"].waitForNonExistence(timeout: 3))
+        capture("聊天底部收到来信", app)
+    }
+
+    func testReadingHistoryWaitsForVisibilityBeforeMarkingRead() throws {
+        let acknowledged = try conversation(count: 100, incoming: true, receipt: true).base64EncodedString()
+        let app = try launch(count: 100, incoming: true, steps: [
+            "POST /api/notification/message/markViewed": [["subsequentResponses": [path: acknowledged]]]
+        ])
+        app.scrollViews.firstMatch.swipeDown()
+        let jump = app.buttons["新消息"]
+        XCTAssertTrue(jump.waitForExistence(timeout: 9))
+        XCTAssertFalse(ForumFixture.element("message-9001", in: app).isHittable)
+        let early = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true"),
+                                              object: app.staticTexts["官网已收到已读请求"].firstMatch)
+        early.isInverted = true
+        XCTAssertEqual(XCTWaiter.wait(for: [early], timeout: 6), .completed)
+        jump.tap()
+        XCTAssertTrue(ForumFixture.element("message-9001", in: app).wait(for: \.isHittable, toEqual: true, timeout: 4))
+        XCTAssertTrue(ForumFixture.element("message-9003", in: app).waitForExistence(timeout: 9), app.debugDescription)
+    }
+
+    private func capture(_ name: String, _ app: XCUIApplication) {
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+}

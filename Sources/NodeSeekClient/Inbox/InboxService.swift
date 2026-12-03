@@ -1,5 +1,6 @@
 import NodeSeekCore
 import Observation
+import Foundation
 
 @MainActor
 @Observable
@@ -10,6 +11,8 @@ public final class InboxService {
     public private(set) var threads: AccountPage<MessageThread>?
     public private(set) var conversations: [Int: ConversationData] = [:]
     public private(set) var notices: [NoticeKind: AccountPage<ForumNotice>] = [:]
+    public private(set) var outboxes: [Int: ConversationOutbox] = [:]
+    private let outboxDefaults: UserDefaults?
     private let website: any InboxWebsite
     private var userID: Int?
     private var session = 0
@@ -18,9 +21,12 @@ public final class InboxService {
     private var allConversationsChanged = 0
     private var conversationsChanged: [Int: Int] = [:]
     private var noticesChanged: [NoticeKind: Int] = [:]
-    private var markingConversations: Set<Int> = []
+    private var markingMessageIDs: [Int: Set<Int>] = [:]
 
-    init(website: any InboxWebsite) { self.website = website }
+    init(website: any InboxWebsite, outboxDefaults: UserDefaults? = nil) {
+        self.website = website
+        self.outboxDefaults = outboxDefaults
+    }
 
     func reset(userID: Int?, unreadCount: Int) {
         changes += 1
@@ -32,7 +38,8 @@ public final class InboxService {
         notices.removeAll()
         conversationsChanged.removeAll()
         noticesChanged.removeAll()
-        markingConversations.removeAll()
+        markingMessageIDs.removeAll()
+        outboxes.removeAll()
     }
 
     public func refreshUnread() async {
@@ -79,7 +86,10 @@ public final class InboxService {
         try await read(since: { max(allConversationsChanged, conversationsChanged[peerID] ?? 0) }) {
             try await website.conversation(peerID: peerID, userID: userID, force: force)
         } apply: {
-            conversations[peerID] = $0
+            if conversations[peerID] != $0 { conversations[peerID] = $0 }
+            let outbox = outboxes[peerID] ?? ConversationOutbox(userID: userID, peerID: peerID, defaults: outboxDefaults)
+            if outboxes[peerID] == nil { outboxes[peerID] = outbox }
+            outbox.reconcile($0, userID: userID)
         }
     }
 
@@ -92,12 +102,14 @@ public final class InboxService {
         }
     }
 
-    public func markConversationRead(peerID: Int, userID: Int) async throws {
+    public func markConversationRead(visibleIDs: Set<Int>, peerID: Int, userID: Int) async throws {
         try checkOwner(userID)
-        let ids = Set(conversations[peerID]?.items.filter { !$0.viewed && $0.receiverID == userID }.map(\.id) ?? [])
-        guard !ids.isEmpty, markingConversations.insert(peerID).inserted else { return }
+        let unread = conversations[peerID]?.items.filter { visibleIDs.contains($0.id) && !$0.viewed && $0.receiverID == userID }
+        let ids = Set((unread ?? []).map(\.id)).subtracting(markingMessageIDs[peerID] ?? [])
+        guard !ids.isEmpty else { return }
+        markingMessageIDs[peerID, default: []].formUnion(ids)
         let version = session
-        defer { if session == version { markingConversations.remove(peerID) } }
+        defer { if session == version { markingMessageIDs[peerID]?.subtract(ids) } }
         try await website.markMessagesRead(ids: ids.sorted(), peerID: peerID, userID: userID)
         try confirmMessageChange(version, peerID: peerID)
         updateConversation(peerID: peerID, userID: userID, ids: ids)
@@ -167,7 +179,44 @@ public final class InboxService {
         }
     }
 
-    public func send(_ content: String, markdown: Bool, peerID: Int, userID: Int) async throws {
+    @discardableResult
+    public func sendMessage(_ content: String, peerID: Int, userID: Int) -> Task<Void, Never>? {
+        guard self.userID == userID, userID != peerID, !content.isEmpty,
+              let data = conversations[peerID], let outbox = outboxes[peerID], !outbox.isSending else { return nil }
+        let row = outbox.append(content, afterID: data.items.last?.id ?? 0)
+        return deliver(row, in: outbox, peerID: peerID, userID: userID, retry: false)
+    }
+
+    @discardableResult
+    public func retryMessage(_ row: OutgoingMessage, peerID: Int, userID: Int) -> Task<Void, Never>? {
+        guard self.userID == userID, let outbox = outboxes[peerID], !outbox.isSending,
+              let current = outbox.messages.first(where: { $0.id == row.id }), case .failed = current.delivery else { return nil }
+        outbox.setDelivery(.sending, for: row.id)
+        return deliver(row, in: outbox, peerID: peerID, userID: userID, retry: true)
+    }
+
+    private func deliver(_ row: OutgoingMessage, in outbox: ConversationOutbox, peerID: Int, userID: Int, retry: Bool) -> Task<Void, Never> {
+        let version = session
+        return Task {
+            do {
+                try checkSession(version)
+                if retry {
+                    // A timeout may have hidden a successful send. Look for it before posting again.
+                    try await loadConversation(peerID: peerID, userID: userID, force: true)
+                    try checkSession(version)
+                    guard outbox.messages.contains(where: { $0.id == row.id }) else { return }
+                }
+                try await send(row.content, markdown: true, peerID: peerID, userID: userID)
+                outbox.setDelivery(.confirmed, for: row.id)
+            } catch {
+                if session == version { outbox.setDelivery(.failed(LoadFailure(error).message), for: row.id) }
+                return
+            }
+            try? await loadConversation(peerID: peerID, userID: userID, force: true)
+        }
+    }
+
+    private func send(_ content: String, markdown: Bool, peerID: Int, userID: Int) async throws {
         try checkOwner(userID)
         let version = session
         try await website.sendMessage(content, markdown: markdown, peerID: peerID, userID: userID)
