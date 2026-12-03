@@ -9,11 +9,11 @@ final class PrivateChatTests: XCTestCase {
 
     override func setUpWithError() throws { continueAfterFailure = false }
 
-    private func conversation(count: Int, incoming: Bool = false, receipt: Bool = false, sent: Bool = false) throws -> Data {
+    private func conversation(count: Int, unreadID: Int? = nil, incoming: Bool = false, receipt: Bool = false, sent: Bool = false) throws -> Data {
         var rows: [[String: Any]] = (1...count).map { id in
             ["id": id, "senderID": id.isMultiple(of: 2) ? owner : peer, "receiverID": id.isMultiple(of: 2) ? peer : owner,
              "content": "这是一条用来检查聊天位置的消息，第 \(id) 条。", "isMarkdown": false,
-             "createdAt": "2026-12-03T05:00:00Z", "viewed": true]
+             "createdAt": "2026-12-03T05:00:00Z", "viewed": id != unreadID]
         }
         if incoming {
             rows.append(["id": 9001, "senderID": peer, "receiverID": owner, "content": "来信测试", "isMarkdown": false,
@@ -33,7 +33,7 @@ final class PrivateChatTests: XCTestCase {
         return try JSONSerialization.data(withJSONObject: ["peer": ["id": peer, "name": ForumFixture.peerName], "items": rows])
     }
 
-    private func launch(count: Int = 4, incoming: Bool = false, steps: [String: [[String: Any]]] = [:]) throws -> XCUIApplication {
+    private func launch(count: Int = 4, unreadID: Int? = nil, incoming: Bool = false, steps: [String: [[String: Any]]] = [:]) throws -> XCUIApplication {
         let success = Data(#"{"success":true}"#.utf8)
         var steps = steps
         if incoming {
@@ -41,7 +41,7 @@ final class PrivateChatTests: XCTestCase {
                            ["delayMilliseconds": 1200]]
         }
         let app = ForumFixture.launch(opensConversation: true, signedInAsAuthor: true, authorID: owner,
-                                     assetResponses: [path: try conversation(count: count, incoming: incoming), post: success,
+                                     assetResponses: [path: try conversation(count: count, unreadID: unreadID, incoming: incoming), post: success,
                                                       "POST /api/notification/message/markViewed": success], responseSteps: steps)
         XCTAssertTrue(ForumFixture.element("message-\(count)", in: app).waitForExistence(timeout: 12), app.debugDescription)
         return app
@@ -119,13 +119,27 @@ final class PrivateChatTests: XCTestCase {
     }
 
     func testReadingHistoryWaitsForVisibilityBeforeMarkingRead() throws {
-        let acknowledged = try conversation(count: 100, incoming: true, receipt: true).base64EncodedString()
-        let app = try launch(count: 100, incoming: true, steps: [
-            "POST /api/notification/message/markViewed": [["subsequentResponses": [path: acknowledged]]]
+        let count = 36
+        let incoming = try conversation(count: count, incoming: true).base64EncodedString()
+        let acknowledged = try conversation(count: count, incoming: true, receipt: true).base64EncodedString()
+        // The fake peer replies when the reader reaches the oldest unread message.
+        let app = try launch(count: count, unreadID: 1, steps: [
+            "POST /api/notification/message/markViewed": [
+                ["subsequentResponses": [path: incoming]], ["subsequentResponses": [path: acknowledged]]
+            ]
         ])
-        app.scrollViews.firstMatch.swipeDown()
+        let newest = ForumFixture.element("message-\(count)", in: app)
+        XCTAssertTrue(newest.wait(for: \.isHittable, toEqual: true, timeout: 6))
+        let oldest = ForumFixture.element("message-1", in: app)
+        let scroll = app.scrollViews.firstMatch
+        for _ in 0..<8 {
+            if oldest.isHittable { break }
+            scroll.swipeDown()
+        }
+        XCTAssertTrue(oldest.isHittable)
+        XCTAssertFalse(newest.isHittable)
         let jump = app.buttons["新消息"]
-        XCTAssertTrue(jump.waitForExistence(timeout: 9))
+        XCTAssertTrue(jump.waitForExistence(timeout: 12), app.debugDescription)
         XCTAssertFalse(ForumFixture.element("message-9001", in: app).isHittable)
         let early = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true"),
                                               object: app.staticTexts["官网已收到已读请求"].firstMatch)
