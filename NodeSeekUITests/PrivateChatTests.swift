@@ -9,7 +9,7 @@ final class PrivateChatTests: XCTestCase {
 
     override func setUpWithError() throws { continueAfterFailure = false }
 
-    private func conversation(count: Int, unreadID: Int? = nil, incoming: Bool = false, receipt: Bool = false, sent: Bool = false) throws -> Data {
+    private func conversation(count: Int, unreadID: Int? = nil, incoming: Bool = false, receipt: Bool = false, sent: [String] = []) throws -> Data {
         var rows: [[String: Any]] = (1...count).map { id in
             ["id": id, "senderID": id.isMultiple(of: 2) ? owner : peer, "receiverID": id.isMultiple(of: 2) ? peer : owner,
              "content": "这是一条用来检查聊天位置的消息，第 \(id) 条。", "isMarkdown": false,
@@ -26,8 +26,8 @@ final class PrivateChatTests: XCTestCase {
             rows.append(["id": 9003, "senderID": peer, "receiverID": owner, "content": "已收到阅读回执", "isMarkdown": false,
                          "createdAt": "2026-12-03T06:01:00Z", "viewed": true])
         }
-        if sent {
-            rows.append(["id": 9002, "senderID": owner, "receiverID": peer, "content": "smooth-send", "isMarkdown": true,
+        for (index, content) in sent.enumerated() {
+            rows.append(["id": 9002 + index, "senderID": owner, "receiverID": peer, "content": content, "isMarkdown": true,
                          "createdAt": "2026-12-03T06:00:00Z", "viewed": true])
         }
         return try JSONSerialization.data(withJSONObject: ["peer": ["id": peer, "name": ForumFixture.peerName], "items": rows])
@@ -62,17 +62,24 @@ final class PrivateChatTests: XCTestCase {
     }
 
     func testSlowSendKeepsKeyboardAndNextDraft() throws {
-        let app = try launch(steps: [post: [["delayMilliseconds": 6500]]])
+        let first = try conversation(count: 4, sent: ["smooth-send"]).base64EncodedString()
+        let both = try conversation(count: 4, sent: ["smooth-send", "next draft"]).base64EncodedString()
+        let app = try launch(steps: [post: [
+            ["delayMilliseconds": 6500, "subsequentResponses": [path: first]],
+            ["subsequentResponses": [path: both]]
+        ]])
         startSending(in: app)
         XCTAssertTrue(ForumFixture.element("outgoing-message", in: app).waitForExistence(timeout: 2))
         XCTAssertTrue(editor(app).isEnabled)
         XCTAssertTrue(app.keyboards.firstMatch.exists)
         capture("发送等待中", app)
         editor(app).typeText("next draft")
-        let send = app.buttons["发送"]
-        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: send)
-        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 10), .completed)
+        XCTAssertTrue(ForumFixture.element("message-9002", in: app).waitForExistence(timeout: 10))
         XCTAssertEqual(editor(app).value as? String, "next draft")
+        let send = app.buttons["发送"]
+        waitForButtonAboveKeyboard(send, in: app)
+        send.tap()
+        XCTAssertTrue(ForumFixture.element("message-9003", in: app).waitForExistence(timeout: 10), app.debugDescription)
     }
 
     func testRetryResendsOriginalWithoutOverwritingNextDraft() throws {
@@ -88,7 +95,7 @@ final class PrivateChatTests: XCTestCase {
     }
 
     private func checkRetry(tap: (XCUIApplication, XCUIElement) -> Void) throws {
-        let acknowledged = try conversation(count: 4, sent: true).base64EncodedString()
+        let acknowledged = try conversation(count: 4, sent: ["smooth-send"]).base64EncodedString()
         let app = try launch(steps: [post: [["error": "本次测试发送失败"], ["subsequentResponses": [path: acknowledged]]]])
         startSending(in: app)
         XCTAssertTrue(app.staticTexts["本次测试发送失败"].waitForExistence(timeout: 4))
