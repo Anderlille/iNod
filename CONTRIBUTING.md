@@ -27,3 +27,14 @@ sh scripts/verify-website.sh
    - 上传前遮住账号、私信等个人信息，尽量用未登录状态或测试数据截图。
    - **Screenshots for interface changes** 检查会核对：改了 `NodeSeek/` 下的 Swift 代码（注释除外）而 PR 描述里没有图片或视频时，检查不通过。
 4. 向公开仓库的 `main` 提交 PR，说明改了什么、怎么检查的。关联已有 Issue，并在 PR 的 **Checks** 查看自动检查结果。
+
+## 贡献者标注
+
+参与过 iNod 的人会在「我的」页面看到「iNod 贡献者」标注。名单在 [contributors.json](NodeSeek/Features/Account/Contributors/contributors.json)，每人一项，写 NodeSeek 用户名：
+
+```json
+{ "name": "Tyke" }
+```
+
+- 用户名不区分大小写。对方在 NodeSeek 改名后，要同步改这里的名字。
+- 合并到 `main` 后，已安装的 App 下次启动或在「我的」下拉刷新时就会显示，不用等新版本。`xcrun swift test` 会检查这个文件能否读取、有没有重复的名字。
