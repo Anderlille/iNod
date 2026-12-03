@@ -56,7 +56,9 @@ final class PrivateChatTests: XCTestCase {
         let field = editor(app)
         field.tap()
         field.typeText("smooth-send")
-        app.buttons["发送"].tap()
+        let send = app.buttons["发送"]
+        waitForButtonAboveKeyboard(send, in: app)
+        send.tap()
     }
 
     func testSlowSendKeepsKeyboardAndNextDraft() throws {
@@ -92,21 +94,26 @@ final class PrivateChatTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["本次测试发送失败"].waitForExistence(timeout: 4))
         let field = editor(app)
         field.typeText("another draft")
-        let keyboard = app.keyboards.firstMatch
         let retry = app.buttons["重试"]
-        // typeText can return before the software keyboard has finished moving the scroll view.
-        // Wait until the action and the composer are both above the on-screen keyboard.
-        let ready = NSPredicate { _, _ in
-            guard keyboard.exists, retry.isHittable else { return false }
-            let keys = keyboard.frame.intersection(app.frame)
-            return !keys.isEmpty && field.frame.maxY <= keys.minY && retry.frame.maxY <= field.frame.minY
-        }
-        let positioned = XCTNSPredicateExpectation(predicate: ready, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [positioned], timeout: 8), .completed, app.debugDescription)
+        waitForButtonAboveKeyboard(retry, in: app)
+        XCTAssertLessThanOrEqual(retry.frame.maxY, field.frame.minY)
         tap(app, retry)
         XCTAssertTrue(ForumFixture.element("message-9002", in: app).waitForExistence(timeout: 6), app.debugDescription)
         XCTAssertFalse(ForumFixture.element("outgoing-message", in: app).exists)
         XCTAssertEqual(editor(app).value as? String, "another draft")
+    }
+
+    private func waitForButtonAboveKeyboard(_ button: XCUIElement, in app: XCUIApplication) {
+        let keyboard = app.keyboards.firstMatch
+        let field = editor(app)
+        // typeText may return coordinates from before the keyboard moved the composer.
+        let ready = NSPredicate { _, _ in
+            guard keyboard.exists, button.isEnabled, button.isHittable else { return false }
+            let keys = keyboard.frame.intersection(app.frame)
+            return !keys.isEmpty && field.frame.maxY <= keys.minY && button.frame.maxY <= keys.minY
+        }
+        let positioned = XCTNSPredicateExpectation(predicate: ready, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [positioned], timeout: 8), .completed, app.debugDescription)
     }
 
     func testIncomingAtBottomHasNoJumpButton() throws {
