@@ -132,10 +132,10 @@ public actor ForumImageLoader {
         if let data = try UITestNetwork.media(for: url) { return data }
         #endif
         do {
-            return try await fetch(url, session: session, cachePolicy: cachePolicy, sendsReferer: true)
+            return try await fetch(for: url, session: session, cachePolicy: cachePolicy, sendsReferer: true)
         } catch {
             // A host outside the forum can refuse the site's referer; ask once more without it.
-            return try await fetch(url, session: session, cachePolicy: cachePolicy, sendsReferer: false)
+            return try await fetch(for: url, session: session, cachePolicy: cachePolicy, sendsReferer: false)
         }
     }
 
