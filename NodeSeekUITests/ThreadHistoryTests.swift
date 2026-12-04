@@ -15,6 +15,7 @@ final class ThreadHistoryTests: XCTestCase {
         app.launchEnvironment["NODESEEK_UI_TEST_WEBSITE"] = try websiteFixture(showsCarousel: true)
         app.launchArguments += ["--ui-test-no-carousel-autoplay", "-appearance", "dark"]
         app.launch()
+        expandPinnedCarousel(in: app)
 
         let carousel = app.scrollViews.containing(NSPredicate(format: "label BEGINSWITH %@", "置顶，")).firstMatch
         XCTAssertTrue(carousel.waitForExistence(timeout: 10))
@@ -52,6 +53,7 @@ final class ThreadHistoryTests: XCTestCase {
         // from locating this card to touching the screen, so it opened the next pinned post instead.
         app.launchArguments.append("--ui-test-no-carousel-autoplay")
         app.launch()
+        expandPinnedCarousel(in: app)
 
         let post = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "置顶，\(title)")).firstMatch
         XCTAssertTrue(post.waitForExistence(timeout: 10))
@@ -69,6 +71,13 @@ final class ThreadHistoryTests: XCTestCase {
         XCTAssertTrue(topBarButton.exists)
         XCTAssertGreaterThanOrEqual(heading.frame.minY, topBarButton.frame.maxY, "The full post title should be visible on entry.")
         XCTAssertGreaterThan(opening.frame.minY, heading.frame.maxY, "The opening heading should follow the full title.")
+    }
+
+    /// The pinned carousel starts folded; unfold it before looking for its cards.
+    private func expandPinnedCarousel(in app: XCUIApplication) {
+        let strip = app.buttons["pinned-collapse-strip"].firstMatch
+        XCTAssertTrue(strip.waitForExistence(timeout: 10), "Missing the pinned collapse strip.")
+        if strip.label.hasPrefix("展开") { strip.tap() }
     }
 
     private func startImageServer(size: CGSize = CGSize(width: 360, height: 610),

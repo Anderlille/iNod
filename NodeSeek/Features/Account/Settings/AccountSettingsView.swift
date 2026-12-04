@@ -5,9 +5,13 @@ import SwiftUI
 struct AccountSettingsView: View {
     let userID: Int
     @Environment(AccountSession.self) private var account
+    @Environment(\.dismiss) private var dismiss
     @AppStorage("appearance") private var appearance = AppAppearance.system
+    @AppStorage("feedCardScale") private var feedCardScale = FeedCardScale.standard
     @AppStorage("showsBlockedContent") private var showsBlocked = false
     @State private var confirmsSignOut = false
+    @State private var confirmsSwitch = false
+    @State private var showsSwitchSignIn = false
     @State private var showsError = false
     @State private var error = ""
 
@@ -130,6 +134,28 @@ struct AccountSettingsView: View {
                 .padding(.vertical, 2)
                 .settingsRowStyle(alignSeparator: false)
 
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(spacing: AccountSettingsMetrics.rowSpacing) {
+                        SeekIconTile(symbol: .inkFormatText)
+                        VStack(alignment: .leading, spacing: AccountSettingsMetrics.rowLineSpacing) {
+                            Text("首页帖子大小")
+                                .foregroundStyle(Color.seekInk)
+                            Text("调整首页帖子卡片与文字的大小")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    SeekSegmentedPicker(
+                        title: "首页帖子大小",
+                        selection: $feedCardScale,
+                        options: FeedCardScale.allCases,
+                        label: \.title
+                    )
+                    .accessibilityIdentifier("settings-feed-card-scale-picker")
+                }
+                .padding(.vertical, 2)
+                .settingsRowStyle(alignSeparator: false)
+
                 NavigationLink {
                     WebsitePreferencesView(userID: userID)
                 } label: {
@@ -143,6 +169,36 @@ struct AccountSettingsView: View {
                 .settingsRowStyle(alignSeparator: false)
             } header: {
                 SeekSectionTitle(title: "外观与显示")
+            }
+
+            Section {
+                Button {
+                    confirmsSwitch = true
+                } label: {
+                    HStack(spacing: AccountSettingsMetrics.rowSpacing) {
+                        SeekIconTile(symbol: .inkSignIn)
+                        VStack(alignment: .leading, spacing: AccountSettingsMetrics.rowLineSpacing) {
+                            Text("切换账号")
+                                .foregroundStyle(Color.seekInk)
+                            Text("退出当前账号并登录另一个 NodeSeek 账号")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 8)
+                        if account.isSigningOut {
+                            ProgressView()
+                                .controlSize(.small)
+                        }
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.seekRow)
+                .disabled(account.isSigningOut)
+                .accessibilityIdentifier("settings-switch-account-button")
+                .settingsRowStyle(alignSeparator: false)
+            } header: {
+                SeekSectionTitle(title: "账号")
             }
 
             Section {
@@ -183,6 +239,25 @@ struct AccountSettingsView: View {
             Button("知道了", role: .cancel) { }
         } message: {
             Text(error)
+        }
+        .alert("切换账号？", isPresented: $confirmsSwitch) {
+            Button("切换", role: .destructive) { Task { await switchAccount() } }
+            Button("取消", role: .cancel) { }
+        } message: {
+            Text("会退出当前账号，随后打开登录页。本机保存的发帖与私信草稿会保留。")
+        }
+        .sheet(isPresented: $showsSwitchSignIn, onDismiss: { dismiss() }) {
+            SignInView()
+        }
+    }
+
+    private func switchAccount() async {
+        do {
+            try await account.signOut()
+            showsSwitchSignIn = true
+        } catch {
+            self.error = SiteError.displayMessage(for: error)
+            showsError = true
         }
     }
 

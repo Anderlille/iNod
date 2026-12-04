@@ -131,7 +131,17 @@ public actor ForumImageLoader {
         #if DEBUG
         if let data = try UITestNetwork.media(for: url) { return data }
         #endif
-        var request = ForumImageRequest.make(url: url)
+        do {
+            return try await fetch(url, session: session, cachePolicy: cachePolicy, sendsReferer: true)
+        } catch {
+            // A host outside the forum can refuse the site's referer; ask once more without it.
+            return try await fetch(url, session: session, cachePolicy: cachePolicy, sendsReferer: false)
+        }
+    }
+
+    private static func fetch(for url: URL, session: URLSession,
+                              cachePolicy: URLRequest.CachePolicy, sendsReferer: Bool) async throws -> Data {
+        var request = ForumImageRequest.make(url: url, sendsReferer: sendsReferer)
         request.cachePolicy = cachePolicy
         let (data, response) = try await session.data(for: request)
         guard (response as? HTTPURLResponse)?.statusCode == 200, data.count <= 20_000_000 else {
@@ -144,13 +154,19 @@ public actor ForumImageLoader {
         try await ImageWorkLimiter.load(prioritized: prioritized) { [session] in
             try await Self.imageData(for: key.url, session: session)
         } decode: { data in
-            guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-                  let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
-                    kCGImageSourceCreateThumbnailFromImageAlways: true,
-                    kCGImageSourceCreateThumbnailWithTransform: true,
-                    kCGImageSourceThumbnailMaxPixelSize: key.size.maxPixels,
-                    kCGImageSourceShouldCacheImmediately: true
-                  ] as CFDictionary) else { throw SiteError.message("图片暂时无法加载，请重试。") }
+            guard let source = CGImageSourceCreateWithData(data as CFData, nil) else {
+                throw SiteError.message("图片暂时无法加载，请重试。")
+            }
+            let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: key.size.maxPixels,
+                kCGImageSourceShouldCacheImmediately: true
+            ] as CFDictionary)
+            // Some formats refuse thumbnailing; fall back to the image itself before giving up.
+            guard let image = thumbnail ?? CGImageSourceCreateImageAtIndex(source, 0, nil) else {
+                throw SiteError.message("图片暂时无法加载，请重试。")
+            }
             return image
         }
     }

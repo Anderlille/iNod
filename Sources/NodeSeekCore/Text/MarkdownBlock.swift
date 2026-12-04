@@ -3,6 +3,8 @@ import Foundation
 public enum MarkdownBlock: Equatable, Sendable {
     case text(String), heading(String), code(String), quote(String)
     case image(alt: String, url: URL)
+    /// An image wrapped in a link, `[![alt](image)](link)`, which the forum uses for badges.
+    case linkedImage(alt: String, url: URL, link: URL)
     case list(items: [String], ordered: Bool)
     case table([[String]])
     case divider
@@ -29,7 +31,7 @@ public enum MarkdownBlock: Equatable, Sendable {
         let tableDividerRule = /^:?-{3,}:?$/
         let listItemRule = /^(?:([-*+])|\d+[.)])\s+(.+)$/
         let voteRule = /^(?:\[.*\]\()?nsapp:\/\/vote\?id=(\d+)\)?$/
-        let embeddedContentRule = /!\[(?<alt>[^\]]*)\]\((?:<(?<bracketed>https?:\/\/[^<>]+)>|(?<bare>https?:\/\/[^\s)]+))\)|(?:\[[^\]]*\]\()?(?<widget>nsapp:\/\/(?:vote|stardust-receive)\?[^\s)]+)\)?/
+        let embeddedContentRule = /\[!\[(?<lalt>[^\]]*)\]\((?:<(?<lbracketed>https?:\/\/[^<>]+)>|(?<lbare>https?:\/\/[^\s)]+))\)\]\((?:<(?<llinkbracketed>https?:\/\/[^<>]+)>|(?<llinkbare>https?:\/\/[^\s)]+))\)|!\[(?<alt>[^\]]*)\]\((?:<(?<bracketed>https?:\/\/[^<>]+)>|(?<bare>https?:\/\/[^\s)]+))\)|(?:\[[^\]]*\]\()?(?<widget>nsapp:\/\/(?:vote|stardust-receive)\?[^\s)]+)\)?/
         while index < lines.count {
             let line = lines[index], trimmed = line.trimmingCharacters(in: .whitespaces)
             if trimmed.hasPrefix("::::"), let tabs = MarkdownTab.parse(lines, from: index) {
@@ -77,7 +79,10 @@ public enum MarkdownBlock: Equatable, Sendable {
                     var start = line.startIndex
                     for match in images {
                         text.append(String(line[start..<match.range.lowerBound])); flush()
-                        if let image = match.bracketed ?? match.bare, let url = URL(string: String(image)) {
+                        if let image = match.lbracketed ?? match.lbare, let url = URL(string: String(image)),
+                           let target = match.llinkbracketed ?? match.llinkbare, let link = URL(string: String(target)) {
+                            result.append(.linkedImage(alt: String(match.lalt ?? ""), url: url, link: link))
+                        } else if let image = match.bracketed ?? match.bare, let url = URL(string: String(image)) {
                             result.append(.image(alt: String(match.alt ?? ""), url: url))
                         } else if let source = match.widget {
                             let value = String(source)

@@ -80,6 +80,7 @@ struct MarkdownContent<Embedded: View>: View {
             InlineStickerText(markdown: text, expands: false, trailingLabel: label, font: .title3.bold(), lineSpacing: 0)
         case .code(let text): MarkdownCodeBlock(text: text)
         case .image(let alt, let url): ForumImageView(url: url, alt: alt, onOpenImages: openImages)
+        case .linkedImage(let alt, let url, let link): ForumImageView(url: url, alt: alt, link: link, onOpenImages: openImages)
         case .quote(let text):
             HStack(alignment: .top, spacing: 12) {
                 // design-check: allow 引用块左侧 3 点宽的竖线

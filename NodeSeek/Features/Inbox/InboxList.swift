@@ -29,9 +29,10 @@ struct InboxList<Item: Identifiable, LeadingContent: View, Row: View>: View {
                     }
                 }
                 ForEach(items, content: row)
-                    .listRowInsets(EdgeInsets(top: 12, leading: 0, bottom: 12, trailing: 0))
+                    .listRowInsets(EdgeInsets(top: PostRow.listVerticalInset, leading: 0,
+                                              bottom: PostRow.listVerticalInset, trailing: 0))
                     .listRowBackground(Color.clear)
-                    .listRowSeparatorTint(.seekHairline)
+                    .listRowSeparator(.hidden)
             } else {
                 // Keep the list scrollable when neither a search field nor inbox rows are visible.
                 Color.clear

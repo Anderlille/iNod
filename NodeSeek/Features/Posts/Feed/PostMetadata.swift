@@ -9,13 +9,15 @@ struct PostMetadata: View {
 
     let post: PostSummary
     var placement: Placement = .preview
+    /// The home feed's card rows pass a smaller font when the reader picks a denser card.
+    var cardFont: Font? = nil
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Group {
             switch placement {
             case .card(let date):
-                cardMetadata(date: date).font(.caption)
+                cardMetadata(date: date).font(cardFont ?? .caption)
             case .preview:
                 previewMetadata.font(.footnote)
             }

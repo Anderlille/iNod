@@ -6,23 +6,24 @@ struct PostRow: View {
     var isSelected = false
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .subheadline) private var avatarSize: CGFloat = 22
+    @AppStorage("feedCardScale") private var cardScale = FeedCardScale.standard
 
     static let cornerRadius: CGFloat = 22
     static let listVerticalInset: CGFloat = 6
 
     var body: some View {
         let date = post.parsedActivityDate
-        let shape = RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
-        VStack(alignment: .leading, spacing: 10) {
+        let shape = RoundedRectangle(cornerRadius: cardScale.cornerRadius, style: .continuous)
+        VStack(alignment: .leading, spacing: cardScale.stackSpacing) {
             header
             title
-                .font(.headline).foregroundStyle(Color.seekInk)
+                .font(cardScale.titleFont).foregroundStyle(Color.seekInk)
                 .lineSpacing(2)
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
-            PostMetadata(post: post, placement: .card(date))
+            PostMetadata(post: post, placement: .card(date), cardFont: cardScale.metadataFont)
         }
-        .padding(16)
+        .padding(cardScale.cardPadding)
         // In the pinned carousel every card takes the tallest card's height; centring keeps the
         // spare height split evenly above and below instead of opening a gap under a short title.
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -40,9 +41,9 @@ struct PostRow: View {
                     .allowsHitTesting(false)
             }
         }
-        .contentShape(.rect(cornerRadius: Self.cornerRadius))
-        .contentShape(.contextMenuPreview, .rect(cornerRadius: Self.cornerRadius))
-        .contentShape(.hoverEffect, .rect(cornerRadius: Self.cornerRadius))
+        .contentShape(.rect(cornerRadius: cardScale.cornerRadius))
+        .contentShape(.contextMenuPreview, .rect(cornerRadius: cardScale.cornerRadius))
+        .contentShape(.hoverEffect, .rect(cornerRadius: cardScale.cornerRadius))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText(date: date))
     }
@@ -56,9 +57,9 @@ struct PostRow: View {
     }
 
     private var header: some View {
-        HStack(spacing: 8) {
-            AvatarView(name: post.author, url: post.avatarURL, size: min(avatarSize, 32))
-            Text(post.author).font(.subheadline.weight(.semibold)).foregroundStyle(Color.seekInk).lineLimit(1)
+        HStack(spacing: cardScale.headerSpacing) {
+            AvatarView(name: post.author, url: post.avatarURL, size: min(avatarSize * cardScale.avatarFactor, 32))
+            Text(post.author).font(cardScale.authorFont).foregroundStyle(Color.seekInk).lineLimit(1)
             // Read the pin together with the author, not alone in the corner.
             if post.pinned {
                 PostPinLabel()

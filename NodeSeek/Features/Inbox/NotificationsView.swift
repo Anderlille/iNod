@@ -81,9 +81,7 @@ struct NotificationsView: View {
                     .foregroundStyle(Color.seekInk)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
-                if hasUnread(selection) {
-                    markAllReadButton(userID: userID)
-                }
+                markAllReadButton(userID: userID)
             }
             .frame(minHeight: 44)
 
@@ -156,7 +154,7 @@ struct NotificationsView: View {
         .buttonStyle(.plain)
         .foregroundStyle(Color.seekButtonIcon)
         .accessibilityLabel("全部标为已读")
-        .disabled(isMarkingRead)
+        .disabled(isMarkingRead || !hasUnread(selection))
         .confirmationDialog("将所有私聊标为已读？", isPresented: $confirmsRead, titleVisibility: .visible) {
             Button("全部标为已读") { Task { await markAllRead(.messages, userID: userID) } }
         }

@@ -21,6 +21,7 @@ struct FeedView: View {
     @State private var listWidth: CGFloat = 0
     @State private var posts: [PostSummary] = []
     @State private var pinnedPosts: [PostSummary] = []
+    @State private var isPinnedCollapsed = true
     @State private var category = ""
     @State private var sort = FeedSort.replyTime
     @State private var query = ""
@@ -238,14 +239,20 @@ struct FeedView: View {
                 if error == nil || !hasContent {
                     topMargin(visualHeight: verticalMargin)
                 }
-                if matchesVisibility {
-                    if pinnedPosts.count > 1 {
-                        PinnedPostCarousel(posts: pinnedPosts, card: postButton)
-                            .id(loadedKey)
-                            .listRowSeparator(.hidden)
-                            .listRowInsets(EdgeInsets())
-                    } else if let post = pinnedPosts.first {
-                        postRow(post)
+                if matchesVisibility, !pinnedPosts.isEmpty {
+                    PinnedCollapseStrip(count: pinnedPosts.count, isCollapsed: $isPinnedCollapsed)
+                        .listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets(top: 0, leading: SeekLayout.gutter, bottom: 0, trailing: SeekLayout.gutter))
+                        .listRowBackground(Color.clear)
+                    if !isPinnedCollapsed {
+                        if pinnedPosts.count > 1 {
+                            PinnedPostCarousel(posts: pinnedPosts, card: postButton)
+                                .id(loadedKey)
+                                .listRowSeparator(.hidden)
+                                .listRowInsets(EdgeInsets())
+                        } else if let post = pinnedPosts.first {
+                            postRow(post)
+                        }
                     }
                 }
                 ForEach(matchesVisibility ? posts : []) { post in

@@ -30,9 +30,10 @@ struct InboxRow: View {
             }
             .frame(minHeight: 40, alignment: .center)
         }
-        .contentShape(.rect)
-        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] + 52 }
-        .alignmentGuide(.listRowSeparatorTrailing) { $0[.trailing] }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.seekCard, in: RoundedRectangle(cornerRadius: PostRow.cornerRadius, style: .continuous))
+        .contentShape(.rect(cornerRadius: PostRow.cornerRadius))
         .accessibilityElement(children: .combine)
     }
 

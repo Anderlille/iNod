@@ -131,7 +131,6 @@ struct CommunityRootView: View {
                 FeedDetailPlaceholder()
             }
         }
-        .environment(\.suppressesCanvasGlow, true)
     }
 
     private func select(_ post: PostSummary?) {

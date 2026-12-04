@@ -50,7 +50,6 @@ struct AccountView: View {
                     NavigationLink(value: AppDestination.imageLibrary(userID: user.id)) {
                         SeekRowLabel(title: "图片上传与管理", symbol: .inkPhotoLibrary)
                     }
-                    AccountNavigationRow(title: "账号设置", symbol: .inkSettings, destination: .settings)
                     NavigationLink(value: AppDestination.invitations(userID: user.id)) { SeekRowLabel(title: "邀请朋友", symbol: .inkInvite) }
                 }
             } else if !account.hasLoaded {
@@ -104,7 +103,6 @@ struct AccountView: View {
                 NavigationLink(value: AppDestination.communityTools) { SeekRowLabel(title: "社区工具", symbol: .inkToolbox) }
             }
             Section {
-                AccountAboutRow(version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
                 Button { Browser.open(NodeSeekRoute.home.url) } label: {
                     SeekRowLabel(title: "NodeSeek 官网", symbol: .inkWebsite, opensExternally: true)
                 }
@@ -113,6 +111,23 @@ struct AccountView: View {
         .seekGroupedList()
         .navigationTitle("我的")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if account.user != nil {
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink(value: AccountDestination.settings) {
+                        Image(.inkSettings)
+                            .font(.body.weight(.medium))
+                            .foregroundStyle(Color.seekButtonIcon)
+                            .frame(width: 44, height: 44)
+                            .contentShape(.circle)
+                    }
+                    .buttonStyle(.plain)
+                    .glassEffect(.regular.interactive(), in: .circle)
+                    .accessibilityIdentifier("account-settings-bubble")
+                    .accessibilityLabel("账号设置")
+                }
+            }
+        }
         .refreshable { await refresh() }
         .menuRefreshable { await refresh() }
         .task { await account.refresh() }
@@ -127,24 +142,5 @@ extension AccountView {
         async let contributorsRead: Void = contributors.refresh(force: true)
         await account.refresh(force: true)
         await contributorsRead
-    }
-}
-
-/// The app's name, what it is, and its version, laid out like the other rows.
-private struct AccountAboutRow: View {
-    let version: String
-
-    var body: some View {
-        HStack(spacing: 12) {
-            SeekIconTile(symbol: .inkAbout)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("iNod").foregroundStyle(Color.seekInk)
-                Text("非官方 NodeSeek 客户端").font(.footnote).foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 8)
-            Text(version).monospacedDigit().foregroundStyle(.secondary)
-        }
-        .frame(minHeight: 44)
-        .accessibilityElement(children: .combine)
     }
 }

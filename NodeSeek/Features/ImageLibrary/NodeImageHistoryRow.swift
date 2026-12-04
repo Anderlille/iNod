@@ -17,7 +17,7 @@ struct NodeImageThumbnail: View {
                 if let image {
                     Image(decorative: image, scale: 1)
                         .resizable()
-                        .scaledToFill()
+                        .scaledToFit()
                 } else if failed {
                     Image(.inkRetry)
                         .font(.footnote.weight(.semibold))
