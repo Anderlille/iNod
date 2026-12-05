@@ -50,6 +50,17 @@ struct RootView: View {
             .task(id: account.user?.id) {
                 await AutoAttendance.runIfNeeded(account: account)
             }
+            // A keyboard sliding away uncovers the bottom of the window before the pages grow into
+            // it, and the window's default black shows through for those frames. Painting the window
+            // the canvas colour makes that gap match the page instead of flashing black.
+            .onAppear {
+                for scene in UIApplication.shared.connectedScenes {
+                    guard let windowScene = scene as? UIWindowScene else { continue }
+                    for window in windowScene.windows {
+                        window.backgroundColor = UIColor(Color.seekCanvas)
+                    }
+                }
+            }
             .onChange(of: scenePhase) { _, phase in
                 guard phase == .active else { return }
                 Task { await AutoAttendance.runIfNeeded(account: account) }
@@ -134,10 +145,6 @@ struct RootView: View {
             }
             .accessibilityLabel("我的")
         }
-        // The strip below the pages belongs to the tab container, not to any page, so it keeps the
-        // system's black while a keyboard slides away and uncovers it. Carrying the canvas colour
-        // here makes that uncovered strip read as part of the page instead of a black flash.
-        .containerBackground(Color.seekCanvas, for: .tabView)
         #if targetEnvironment(macCatalyst)
         .tint(Color.seekSidebarSelection)
         #else
