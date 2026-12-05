@@ -258,11 +258,10 @@ struct FeedView: View {
                 ForEach(matchesVisibility ? posts : []) { post in
                     postRow(post)
                 }
-                if (isLoading && !isLoadingMore) || isSwitchingVisibility {
-                    // Keep the current list visible while refreshing.
-                    if isSwitchingVisibility || (posts.isEmpty && pinnedPosts.isEmpty) {
-                        HStack { Spacer(); ProgressView("正在加载"); Spacer() }.listRowSeparator(.hidden)
-                    }
+                if isSwitchingVisibility || (isLoading && !isLoadingMore && posts.isEmpty && pinnedPosts.isEmpty) {
+                    // Keep the current list visible while refreshing. A refresh of a list that already has
+                    // posts must not swallow the rows below it, or the "load more" row pops in and out.
+                    HStack { Spacer(); ProgressView("正在加载"); Spacer() }.listRowSeparator(.hidden)
                 } else if isSearch && submittedQuery.isEmpty {
                     ContentUnavailableView("搜索社区帖子", image: .inkSearchPosts, description: Text("输入标题或关键词。"))
                         .listRowSeparator(.hidden)
@@ -329,6 +328,8 @@ struct FeedView: View {
                 .listRowSeparator(.hidden)
                 .accessibilityHidden(true)
                 .id(FeedScrollTarget.top)
+                // The refresh control's inset animates past this row; keep the row itself still.
+                .transaction { $0.animation = nil }
         }
     }
 
