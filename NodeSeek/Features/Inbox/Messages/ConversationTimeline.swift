@@ -95,8 +95,9 @@ struct ConversationTimeline: View {
         let time: Text? = date.map { Text($0, format: .dateTime.hour().minute()) }
             ?? (message.createdAt.isEmpty ? nil : Text(verbatim: message.createdAt))
         guard own else { return time }
-        let state = Text(message.viewed ? "已读" : "未读")
-        return time.map { $0 + Text(" · ") + state } ?? state
+        let state = message.viewed ? "已读" : "未读"
+        // iOS 26 deprecates joining `Text` with `+`; interpolation keeps them as one run.
+        return time.map { Text("\($0) · \(state)") } ?? Text(state)
     }
 
     private func joins(_ message: DirectMessage, _ date: Date?, _ neighbor: DirectMessage?, _ neighborDate: Date?) -> Bool {
