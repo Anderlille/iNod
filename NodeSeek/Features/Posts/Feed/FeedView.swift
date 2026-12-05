@@ -205,15 +205,8 @@ struct FeedView: View {
     private func closeSearch() {
         isSearchFocused = false
         withAnimation(searchAnimation) { isSearchExpanded = false }
-        // Clearing the terms rebuilds the list. Doing that in the same frame as the keyboard's
-        // dismissal relaid the bottom of the screen twice and let the system background flash
-        // through, so it waits for the keyboard to finish leaving.
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(250))
-            guard !isSearchExpanded else { return }
-            query = ""
-            submittedQuery = ""
-        }
+        query = ""
+        submittedQuery = ""
     }
 
     private var googleURL: URL? {
