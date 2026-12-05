@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/hero-dark.png">
-    <img src="docs/readme/hero.png" alt="iNod：非官方 NodeSeek 客户端，支持 iPhone、iPad 和 Mac" width="100%">
+    <img src="docs/readme/hero.png" alt="Nosbook：非官方 NodeSeek 客户端，支持 iPhone、iPad 和 Mac" width="100%">
   </picture>
 </p>
 
@@ -40,7 +40,7 @@
 
 <br>
 
-**iNod** 是用 SwiftUI 写的非官方 NodeSeek 客户端。帖子、评论、私信和账号页面都是原生界面，直接读取官网页面和官网使用的 JSON 接口，没有第三方依赖。
+**Nosbook** 是用 SwiftUI 写的非官方 NodeSeek 客户端。帖子、评论、私信和账号页面都是原生界面，直接读取官网页面和官网使用的 JSON 接口，没有第三方依赖。
 
 最低支持 iOS 26 / iPadOS 26；Mac 版通过 Mac Catalyst 运行，需要 macOS 26 或更新。
 
@@ -172,6 +172,6 @@ App 通过本地 Swift Package 链接 `NodeSeekClient` 和 `NodeSeekCore`。依�
 <br>
 
 <p align="center">
-  <img src="docs/readme/icon-app.png" width="54" alt="iNod 图标"><br>
+  <img src="docs/readme/icon-app.png" width="54" alt="Nosbook 图标"><br>
   <sub>使用 <a href="LICENSE">MIT 许可证</a> · 与 NodeSeek 官方无关 · README 截图使用测试数据</sub>
 </p>

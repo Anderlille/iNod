@@ -1,4 +1,4 @@
-# 参与 iNod 开发
+# 参与 Nosbook 开发
 
 ## 报告问题或建议功能
 
@@ -30,7 +30,7 @@ sh scripts/verify-website.sh
 
 ## 贡献者标注
 
-参与过 iNod 的人会在「我的」页面看到「iNod 贡献者」标注。名单在 [contributors.json](NodeSeek/Features/Account/Contributors/contributors.json)，每人一项，写 NodeSeek 用户名：
+参与过 Nosbook 的人会在「我的」页面看到「Nosbook 贡献者」标注。名单在 [contributors.json](NodeSeek/Features/Account/Contributors/contributors.json)，每人一项，写 NodeSeek 用户名：
 
 ```json
 { "name": "Tyke" }

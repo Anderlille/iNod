@@ -1,6 +1,6 @@
-# iNod 项目开发说明
+# Nosbook 项目开发说明
 
-iNod 是非官方 NodeSeek 客户端，使用 SwiftUI，支持 iOS 26、iPadOS 26 和 macOS 26 及更新版本。Mac 版通过 Mac Catalyst 运行。用 Xcode 打开 `NodeSeek.xcodeproj`，选择 `NodeSeek` scheme。
+Nosbook 是非官方 NodeSeek 客户端，使用 SwiftUI，支持 iOS 26、iPadOS 26 和 macOS 26 及更新版本。Mac 版通过 Mac Catalyst 运行。用 Xcode 打开 `NodeSeek.xcodeproj`，选择 `NodeSeek` scheme。
 
 ## 代码放在哪
 

@@ -1,6 +1,6 @@
 # 官网与 App 功能对照
 
-下表列出 NodeSeek 官网功能在 iNod 中的入口。原生页面使用 SwiftUI，需要验证码或第三方授权的环节沿用官网流程。
+下表列出 NodeSeek 官网功能在 Nosbook 中的入口。原生页面使用 SwiftUI，需要验证码或第三方授权的环节沿用官网流程。
 
 | 官网功能 | App 入口与实现 |
 | --- | --- |
@@ -21,7 +21,7 @@
 | 鸡腿 / 星尘明细 | 「我的」，星尘支持按类型、对方 UID 和 Ref ID 筛选 |
 | 星尘转账和收款按钮 | 星尘页、他人主页、编辑器 |
 | 签到、等级与今日进度 | 「我的」 |
-| iNod 贡献者标注 | 「我的」，名单在 `NodeSeek/Features/Account/Contributors/contributors.json`，按 NodeSeek 用户名匹配；App 内置一份，每次启动和下拉刷新时读取 GitHub `main` 分支上的最新版 |
+| Nosbook 贡献者标注 | 「我的」，名单在 `NodeSeek/Features/Account/Contributors/contributors.json`，按 NodeSeek 用户名匹配；App 内置一份，每次启动和下拉刷新时读取 GitHub `main` 分支上的最新版 |
 | 邀请码管理和购买 | 「我的」、社区工具 |
 | 抽奖创建、分享、开奖 | 社区工具、开奖链接 |
 | 投票创建、参与、公开参与者、结束 | 编辑器和帖子组件 |

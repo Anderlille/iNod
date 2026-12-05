@@ -1,4 +1,4 @@
-# iNod 手绘图标
+# Nosbook 手绘图标
 
 在 [InkIcons](InkIcons) 里按使用场景找原稿。每个 SVG 的文件名对应代码里的资源名，图中的 `<title>` 写中文用途。例如，帖子列表的阅读量用 `Image(.inkReadCount)`。[阅读量原稿](InkIcons/帖子与回复/InkReadCount.svg)
 
