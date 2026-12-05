@@ -63,6 +63,7 @@ struct PostRow: View {
     private var authorRow: some View {
         HStack(spacing: cardScale.headerSpacing) {
             Text(post.author).font(cardScale.authorFont).foregroundStyle(.secondary).lineLimit(1)
+            MemberBadges(uid: post.authorID)
             // Read the pin together with the author, not alone in the corner.
             if post.pinned {
                 PostPinLabel()

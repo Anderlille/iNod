@@ -85,6 +85,7 @@ struct CommentView: View {
                         .foregroundStyle(Color.seekInk)
                         .lineLimit(1)
                     if isAuthor { CommentBadge(title: "楼主", tint: .seekGreen) }
+                    MemberBadges(uid: comment.poster.uid, title: comment.poster.info)
                 }
                 .frame(minHeight: 30)
                 .contentShape(Rectangle().inset(by: -7))
