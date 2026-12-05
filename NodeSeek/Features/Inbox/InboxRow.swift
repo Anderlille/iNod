@@ -9,31 +9,37 @@ struct InboxRow: View {
     let isUnread: Bool
     @Environment(\.calendar) private var calendar
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// The notice and private-chat rows follow the home feed's layout size, corner radius and padding
+    /// included, so the two lists sit in the same visual language as the cards.
+    @AppStorage("feedCardScale") private var cardScale = FeedCardScale.standard
+
+    private var avatarSize: CGFloat { 40 * cardScale.avatarFactor }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            AvatarView(name: name, url: avatarURL, size: 40)
+        HStack(alignment: .top, spacing: cardScale.cardPadding * 0.75) {
+            AvatarView(name: name, url: avatarURL, size: avatarSize)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(title)
-                        .font(.headline.weight(isUnread ? .semibold : .regular))
+                        .font(cardScale.inboxTitleFont)
+                        .fontWeight(isUnread ? .semibold : .regular)
                         .foregroundStyle(Color.seekInk)
                         .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if !typeSize.isAccessibilitySize { timestamp.fixedSize() }
                 }
                 Text(detail)
-                    .font(.subheadline)
+                    .font(cardScale.inboxDetailFont)
                     .foregroundStyle(.secondary)
                     .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                 if typeSize.isAccessibilitySize { timestamp }
             }
-            .frame(minHeight: 40, alignment: .center)
+            .frame(minHeight: avatarSize, alignment: .center)
         }
-        .padding(16)
+        .padding(cardScale.cardPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.seekCard, in: RoundedRectangle(cornerRadius: PostRow.cornerRadius, style: .continuous))
-        .contentShape(.rect(cornerRadius: PostRow.cornerRadius))
+        .background(Color.seekCard, in: RoundedRectangle(cornerRadius: cardScale.cornerRadius, style: .continuous))
+        .contentShape(.rect(cornerRadius: cardScale.cornerRadius))
         .accessibilityElement(children: .combine)
     }
 
@@ -49,7 +55,7 @@ struct InboxRow: View {
                     .accessibilityLabel("未读")
             }
         }
-        .font(.caption)
+        .font(cardScale.inboxTimeFont)
         .foregroundStyle(.secondary)
     }
 

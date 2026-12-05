@@ -7,7 +7,6 @@ struct NotificationsView: View {
     @Environment(AccountSession.self) private var account
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var indicator
-    @AppStorage("feedCardScale") private var cardScale = FeedCardScale.standard
     @State private var selection = NotificationTab.activity
     @State private var isMarkingRead = false
     @State private var confirmsRead = false
@@ -102,7 +101,7 @@ struct NotificationsView: View {
                 tabButton(tab)
             }
         }
-        .padding(3 * cardScale.tabScale)
+        .padding(3)
         .background(Color.seekTray.opacity(0.65), in: .capsule)
         .animation(reduceMotion ? nil : NotificationTab.animation(reduceMotion: false), value: selection)
     }
@@ -118,15 +117,14 @@ struct NotificationsView: View {
                 if isUnread {
                     Circle()
                         .fill(Color.seekGreen)
-                        .frame(width: 5 * cardScale.tabScale, height: 5 * cardScale.tabScale)
+                        .frame(width: 5, height: 5)
                         .accessibilityHidden(true)
                 }
             }
-            .font(cardScale.tabFont)
-            .fontWeight(isSelected ? .semibold : .medium)
+            .font(.subheadline.weight(isSelected ? .semibold : .medium))
             .foregroundStyle(isSelected ? Color.seekInk : .secondary)
-            .padding(.horizontal, 16 * cardScale.tabScale)
-            .frame(minHeight: cardScale.tabHeight)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 38)
             .background {
                 if isSelected {
                     Capsule()

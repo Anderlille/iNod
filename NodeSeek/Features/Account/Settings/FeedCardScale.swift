@@ -80,8 +80,16 @@ enum FeedCardScale: String, CaseIterable, Identifiable {
         }
     }
 
-    /// The inbox's page switch reads at the size the reader picked for the rest of the app.
-    var tabFont: Font {
+    /// The notice and private-chat rows follow the same choice, so both lists read at one size.
+    var inboxTitleFont: Font {
+        switch self {
+        case .standard: .headline
+        case .medium: .subheadline
+        case .compact: .footnote
+        }
+    }
+
+    var inboxDetailFont: Font {
         switch self {
         case .standard: .subheadline
         case .medium: .footnote
@@ -89,21 +97,11 @@ enum FeedCardScale: String, CaseIterable, Identifiable {
         }
     }
 
-    /// The switch's height. The text keeps its own line height, so this only sets the pill around it.
-    var tabHeight: CGFloat {
+    var inboxTimeFont: Font {
         switch self {
-        case .standard: 38
-        case .medium: 35
-        case .compact: 32
-        }
-    }
-
-    /// Multiplies the switch's side padding and container inset so the pill grows with its text.
-    var tabScale: CGFloat {
-        switch self {
-        case .standard: 1
-        case .medium: 0.9
-        case .compact: 0.8
+        case .standard: .caption
+        case .medium: .caption
+        case .compact: .caption2
         }
     }
 }
