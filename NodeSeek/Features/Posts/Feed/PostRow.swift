@@ -15,14 +15,17 @@ struct PostRow: View {
     var body: some View {
         let date = post.parsedActivityDate
         let shape = RoundedRectangle(cornerRadius: cardScale.cornerRadius, style: .continuous)
-        VStack(alignment: .leading, spacing: cardScale.stackSpacing) {
-            title
-                .font(cardScale.titleFont).foregroundStyle(Color.seekInk)
-                .lineSpacing(2)
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
-            header
-            PostMetadata(post: post, placement: .card(date), cardFont: cardScale.metadataFont)
+        HStack(alignment: .top, spacing: cardScale.headerSpacing) {
+            AvatarView(name: post.author, url: post.avatarURL, size: min(avatarSize * cardScale.avatarFactor, 32))
+            VStack(alignment: .leading, spacing: cardScale.stackSpacing) {
+                title
+                    .font(cardScale.titleFont).foregroundStyle(Color.seekInk)
+                    .lineSpacing(2)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                authorRow
+                PostMetadata(post: post, placement: .card(date), cardFont: cardScale.metadataFont)
+            }
         }
         .padding(cardScale.cardPadding)
         // In the pinned carousel every card takes the tallest card's height; centring keeps the
@@ -57,9 +60,8 @@ struct PostRow: View {
         }
     }
 
-    private var header: some View {
+    private var authorRow: some View {
         HStack(spacing: cardScale.headerSpacing) {
-            AvatarView(name: post.author, url: post.avatarURL, size: min(avatarSize * cardScale.avatarFactor, 32))
             Text(post.author).font(cardScale.authorFont).foregroundStyle(.secondary).lineLimit(1)
             // Read the pin together with the author, not alone in the corner.
             if post.pinned {
