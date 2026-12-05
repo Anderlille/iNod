@@ -534,8 +534,14 @@ struct FeedView: View {
             account.synchronizeAfterRequest(expectedRevision: sessionRevision)
             guard account.revision == sessionRevision else { return }
             if reset {
-                posts = result.posts
-                pinnedPosts = result.pinnedPosts
+                // A refresh swaps the whole page. Letting the list animate the rows it adds, drops and
+                // moves makes the feed jump for a frame, and only when the new page differs from the old.
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    posts = result.posts
+                    pinnedPosts = result.pinnedPosts
+                }
             } else {
                 var pinnedIDs = Set(pinnedPosts.map(\.id))
                 let newPins = result.pinnedPosts.filter { pinnedIDs.insert($0.id).inserted }
