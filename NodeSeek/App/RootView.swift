@@ -134,6 +134,10 @@ struct RootView: View {
             }
             .accessibilityLabel("我的")
         }
+        // The strip below the pages belongs to the tab container, not to any page, so it keeps the
+        // system's black while a keyboard slides away and uncovers it. Carrying the canvas colour
+        // here makes that uncovered strip read as part of the page instead of a black flash.
+        .containerBackground(Color.seekCanvas, for: .tabView)
         #if targetEnvironment(macCatalyst)
         .tint(Color.seekSidebarSelection)
         #else
