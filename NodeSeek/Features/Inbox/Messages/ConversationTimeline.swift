@@ -1,6 +1,7 @@
 import NodeSeekCore
 import NodeSeekClient
 import SwiftUI
+import UIKit
 
 struct ConversationTimeline: View {
     let messages: [DirectMessage]
@@ -8,6 +9,7 @@ struct ConversationTimeline: View {
     let outbox: ConversationOutbox?
     let visibilityChanged: (Int, Bool) -> Void
     let retry: (OutgoingMessage) -> Void
+    let quote: (DirectMessage) -> Void
     @Environment(\.calendar) private var calendar
 
     var body: some View {
@@ -64,10 +66,16 @@ struct ConversationTimeline: View {
                             .padding(.bottom, 8)
                             .accessibilityAddTraits(.isHeader)
                     }
-                    let time = date.map { Text($0, format: .dateTime.hour().minute()) } ?? Text(verbatim: message.createdAt)
+                    let own = message.senderID == userID
                     MessageBubble(content: message.content, isMarkdown: message.isMarkdown, identifier: "message-\(message.id)",
-                                  own: message.senderID == userID, label: message.createdAt.isEmpty ? nil : time,
+                                  own: own, label: label(for: message, date: date, own: own),
                                   joinsPrevious: joinsPrevious, joinsNext: joinsNext)
+                        .contextMenu {
+                            Button("引用", image: .inkQuoteReply) { quote(message) }
+                            Button("复制", image: .inkCopyLink) {
+                                UIPasteboard.general.string = message.content
+                            }
+                        }
                         .onScrollVisibilityChange(threshold: 0.01) { visible in
                             visibilityChanged(message.id, visible)
                         }
@@ -77,6 +85,18 @@ struct ConversationTimeline: View {
                 .id(message.id)
             }
         }
+    }
+
+    /// The time, plus whether the peer has read it for messages this account sent.
+    ///
+    /// Received messages are marked read as soon as they scroll into view, so their state would
+    /// always say the same thing; only the reader's own messages carry useful information.
+    private func label(for message: DirectMessage, date: Date?, own: Bool) -> Text? {
+        let time: Text? = date.map { Text($0, format: .dateTime.hour().minute()) }
+            ?? (message.createdAt.isEmpty ? nil : Text(verbatim: message.createdAt))
+        guard own else { return time }
+        let state = Text(message.viewed ? "已读" : "未读")
+        return time.map { $0 + Text(" · ") + state } ?? state
     }
 
     private func joins(_ message: DirectMessage, _ date: Date?, _ neighbor: DirectMessage?, _ neighborDate: Date?) -> Bool {

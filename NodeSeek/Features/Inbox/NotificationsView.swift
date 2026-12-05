@@ -7,6 +7,7 @@ struct NotificationsView: View {
     @Environment(AccountSession.self) private var account
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var indicator
+    @AppStorage("feedCardScale") private var cardScale = FeedCardScale.standard
     @State private var selection = NotificationTab.activity
     @State private var isMarkingRead = false
     @State private var confirmsRead = false
@@ -85,20 +86,25 @@ struct NotificationsView: View {
             }
             .frame(minHeight: 44)
 
-            HStack(spacing: 24) {
-                ForEach(NotificationTab.allCases) { tab in
-                    tabButton(tab)
-                }
-            }
-            .animation(reduceMotion ? nil : NotificationTab.animation(reduceMotion: false), value: selection)
+            tabPicker
         }
         .padding(.top, 8)
         .padding(.horizontal, SeekLayout.gutter)
         .frame(maxWidth: SeekLayout.columnWidth, alignment: .leading)
         .frame(maxWidth: .infinity)
-        .overlay(alignment: .bottom) {
-            Color.seekHairline.frame(height: 0.5)
+    }
+
+    /// The two inbox pages as a native-looking pill switch: one capsule holding both labels, the
+    /// selected one carried by a card-coloured pill that slides between them.
+    private var tabPicker: some View {
+        HStack(spacing: 2) {
+            ForEach(NotificationTab.allCases) { tab in
+                tabButton(tab)
+            }
         }
+        .padding(3 * cardScale.tabScale)
+        .background(Color.seekTray.opacity(0.65), in: .capsule)
+        .animation(reduceMotion ? nil : NotificationTab.animation(reduceMotion: false), value: selection)
     }
 
     private func tabButton(_ tab: NotificationTab) -> some View {
@@ -107,30 +113,28 @@ struct NotificationsView: View {
         return Button {
             withAnimation(NotificationTab.animation(reduceMotion: reduceMotion)) { selection = tab }
         } label: {
-            Text(tab.rawValue)
-                .font(.headline.weight(isSelected ? .semibold : .regular))
-                .foregroundStyle(isSelected ? Color.seekInk : .secondary)
-                .frame(minHeight: 44)
-                .overlay(alignment: .bottom) {
-                    if isSelected {
-                        Capsule()
-                            .fill(Color.seekInk)
-                            .frame(height: 2)
-                            .matchedGeometryEffect(id: "inbox-tab", in: indicator)
-                            .padding(.bottom, 0.5)
-                    }
+            HStack(spacing: 5) {
+                Text(tab.rawValue)
+                if isUnread {
+                    Circle()
+                        .fill(Color.seekGreen)
+                        .frame(width: 5 * cardScale.tabScale, height: 5 * cardScale.tabScale)
+                        .accessibilityHidden(true)
                 }
-                .frame(minWidth: 44, alignment: .leading)
-                .contentShape(.rect)
-                .overlay(alignment: .topTrailing) {
-                    if isUnread {
-                        Circle()
-                            .fill(Color.seekGreen)
-                            .frame(width: 5, height: 5)
-                            .offset(x: 3, y: 8)
-                            .accessibilityHidden(true)
-                    }
+            }
+            .font(cardScale.tabFont)
+            .fontWeight(isSelected ? .semibold : .medium)
+            .foregroundStyle(isSelected ? Color.seekInk : .secondary)
+            .padding(.horizontal, 16 * cardScale.tabScale)
+            .frame(minHeight: cardScale.tabHeight)
+            .background {
+                if isSelected {
+                    Capsule()
+                        .fill(Color.seekCard)
+                        .matchedGeometryEffect(id: "inbox-tab", in: indicator)
                 }
+            }
+            .contentShape(.capsule)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])

@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// The ring that stands in for the system refresh control while the list itself stays put.
+/// A native-style spinner: twelve tapered bars fading around a bordered disc.
 ///
-/// It draws as a thin arc that fills up with the pull, then spins while the refresh runs. The stroke
-/// is blurred a fraction of a point so its edge fades into the canvas instead of cutting a hard line.
+/// The bars are green so the indicator reads as the app's own. Their cluster spans about half the
+/// disc, which leaves the ring of empty space the reference screenshot shows between bars and border.
 struct PullRefreshRing: View {
     /// How far the pull has come: 0 before it starts, 1 once releasing would refresh.
     let progress: CGFloat
@@ -11,27 +11,26 @@ struct PullRefreshRing: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var spins = false
 
-    private static let lineWidth: CGFloat = 2.2
-    /// A soft edge: enough blur to round the stroke off, not enough to read as a glow.
-    private static let edgeBlur: CGFloat = 0.6
+    private static let barCount = 12
+    private static let barWidth: CGFloat = 1.7
+    private static let barHeight: CGFloat = 3.4
+    /// Distance from the centre to a bar's own centre, measured from the reference: bars run from
+    /// 0.23 to 0.50 of the disc's radius.
+    private static let barRadius: CGFloat = 4.6
+    private static let spinnerSize: CGFloat = 13
 
     private var isVisible: Bool { isRefreshing || progress > 0 }
 
     var body: some View {
         ZStack {
-            Circle()
-                .stroke(style: StrokeStyle(lineWidth: Self.lineWidth, lineCap: .round))
-                .foregroundStyle(Color.seekHairline)
-            Circle()
-                .trim(from: 0, to: isRefreshing ? 0.3 : progress)
-                .stroke(style: StrokeStyle(lineWidth: Self.lineWidth, lineCap: .round))
-                .foregroundStyle(Color.seekGreen)
-                .rotationEffect(.degrees(angle))
+            Circle().fill(Color.seekCard)
+            Circle().strokeBorder(Color.seekHairline, lineWidth: 0.5)
+            bars.rotationEffect(.degrees(angle))
         }
         .frame(width: PullRefreshMetrics.diameter, height: PullRefreshMetrics.diameter)
-        .blur(radius: Self.edgeBlur)
         .opacity(isVisible ? 1 : 0)
-        .animation(.easeOut(duration: 0.15), value: isVisible)
+        .scaleEffect(isVisible ? 1 : 0.86)
+        .animation(.easeOut(duration: 0.18), value: isVisible)
         .onChange(of: isRefreshing) { _, refreshing in
             guard refreshing, !reduceMotion else {
                 spins = false
@@ -45,9 +44,23 @@ struct PullRefreshRing: View {
         .accessibilityHidden(true)
     }
 
-    /// The arc starts at twelve o'clock. While refreshing it keeps turning from there.
+    private var bars: some View {
+        ZStack {
+            ForEach(0..<Self.barCount, id: \.self) { index in
+                Capsule()
+                    .fill(Color.seekGreen) // design-check: allow 缓冲圈是小型状态指示，绿棒是它的识别色
+                    .frame(width: Self.barWidth, height: Self.barHeight)
+                    .offset(y: -Self.barRadius)
+                    .rotationEffect(.degrees(Double(index) * 360 / Double(Self.barCount)))
+                    .opacity(1 - Double(index) * 0.077)
+            }
+        }
+        .frame(width: Self.spinnerSize, height: Self.spinnerSize)
+    }
+
+    /// The whole ring turns with the finger while pulling, then keeps turning on its own.
     private var angle: Double {
-        guard isRefreshing else { return -90 }
-        return reduceMotion ? -90 : (spins ? 270 : -90)
+        if isRefreshing { return reduceMotion ? 0 : (spins ? 360 : 0) }
+        return Double(progress) * 360
     }
 }

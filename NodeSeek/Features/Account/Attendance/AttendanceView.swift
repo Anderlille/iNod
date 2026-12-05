@@ -2,9 +2,18 @@ import NodeSeekCore
 import NodeSeekClient
 import SwiftUI
 
-enum AttendanceSignInMode: Equatable {
+enum AttendanceSignInMode: Hashable, CaseIterable, Identifiable {
     case fixed
     case random
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .fixed: "固定"
+        case .random: "随机"
+        }
+    }
 }
 
 enum AttendanceMetrics {
@@ -66,6 +75,12 @@ struct AttendanceView: View {
                     .listRowInsets(AttendanceMetrics.statusCardInsets(hasBottomCapsule: hasBottomCapsule))
                     .listRowBackground(Color.seekCard)
                     .listRowSeparator(.hidden)
+                }
+
+                Section {
+                    AutoAttendanceSection()
+                        .listRowInsets(EdgeInsets(top: 14, leading: 20, bottom: 16, trailing: 20))
+                        .listRowBackground(Color.seekCard)
                 }
 
                 Section {

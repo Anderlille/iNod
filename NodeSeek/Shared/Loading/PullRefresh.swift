@@ -3,41 +3,79 @@ import UIKit
 
 /// Shared numbers for the custom pull-to-refresh, so every page puts its ring in the same place.
 enum PullRefreshMetrics {
-    /// The ring's centre, measured down from the top safe area.
+    /// The ring's centre, measured down from the top safe area of the window.
     ///
-    /// The community feed's pinned strip sits 6 points below the safe area and stands 22 points tall,
-    /// which puts its centre at 17. The notifications page reuses the same value on purpose: the ring
-    /// shows up at the same height on the phone even though that page's header is taller.
-    static let centerOffset: CGFloat = 17
-    static let diameter: CGFloat = 22
+    /// The feed's filter bar stands 64 points tall and the pinned strip's centre sits another 6 + 11
+    /// below it, which puts that centre at 81. The ring is drawn once at the root of the app with this
+    /// offset, so it shows at the same height whichever page is pulled — the notifications page has a
+    /// taller header, and the ring deliberately sits over it rather than following the list.
+    static let centerOffset: CGFloat = 81
+    /// The disc's diameter, measured off the reference screenshot: 74 pixels at 3x.
+    static let diameter: CGFloat = 25
     /// How far the finger travels before releasing refreshes.
     static let threshold: CGFloat = 72
 }
 
+/// The one ring the whole app draws.
+///
+/// A page only reports how far it has been pulled; the ring lives above every page so it can sit at a
+/// single screen position. The notifications page clips its lists, so a ring drawn inside them could
+/// never reach the height the feed uses.
+@MainActor @Observable
+final class PullRefreshCoordinator {
+    static let shared = PullRefreshCoordinator()
+
+    /// How far the pull has come: 0 before it starts, 1 once releasing would refresh.
+    var pull: CGFloat = 0
+    var isRefreshing = false
+}
+
 extension View {
-    /// Replaces the system pull-to-refresh with a ring pinned to `PullRefreshMetrics.centerOffset`
-    /// while the list underneath stays where it is.
-    func pullRefreshRing(action: @escaping @MainActor () async -> Void) -> some View {
+    /// Turns pull-to-refresh into a report to `PullRefreshCoordinator`: the list stays where it is and
+    /// the ring is drawn at the root of the app instead.
+    func pullRefreshGesture(action: @escaping @MainActor () async -> Void) -> some View {
         modifier(PullRefreshModifier(action: action))
     }
 }
 
 private struct PullRefreshModifier: ViewModifier {
     let action: @MainActor () async -> Void
+    private let coordinator = PullRefreshCoordinator.shared
 
-    @State private var topInset: CGFloat = 0
     @State private var isAtTop = true
-    @State private var pull: CGFloat = 0
     @State private var isDragging = false
-    @State private var isRefreshing = false
     /// Bumped when a release asks for a refresh; `.task(id:)` then runs the work on the main actor.
     @State private var refreshToken = 0
     @State private var thresholdHits = 0
-    @State private var completions = 0
 
     func body(content: Content) -> some View {
-        content
-            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { topInset = $0 }
+        let pullGesture = DragGesture(minimumDistance: 8)
+            .onChanged { value in
+                guard !coordinator.isRefreshing, isAtTop else { return }
+                let distance = value.translation.height
+                // Only a mostly downward drag pulls: row swipes and the notifications page's
+                // horizontal paging must not show the ring.
+                guard distance > 0, distance > abs(value.translation.width) else { return }
+                isDragging = true
+                let next = min(1, distance / PullRefreshMetrics.threshold)
+                // One tick as the pull crosses the point where letting go would refresh. Nothing on
+                // completion: the ring stopping is the only signal the reader asked for.
+                if next >= 1, coordinator.pull < 1 { thresholdHits += 1 }
+                coordinator.pull = next
+            }
+            .onEnded { _ in
+                guard isDragging else { return }
+                isDragging = false
+                if coordinator.pull >= 1 {
+                    coordinator.isRefreshing = true
+                    coordinator.pull = 1
+                    refreshToken += 1
+                } else {
+                    withAnimation(.easeOut(duration: 0.2)) { coordinator.pull = 0 }
+                }
+            }
+
+        return content
             .onScrollGeometryChange(for: Bool.self) { geometry in
                 // At rest the offset equals the negative of the top inset; allow a point of slack.
                 geometry.contentOffset.y <= -geometry.contentInsets.top + 1
@@ -45,47 +83,13 @@ private struct PullRefreshModifier: ViewModifier {
                 isAtTop = atTop
             }
             .simultaneousGesture(pullGesture)
-            .overlay(alignment: .top) {
-                PullRefreshRing(progress: pull, isRefreshing: isRefreshing)
-                    .padding(.top, topInset + PullRefreshMetrics.centerOffset - PullRefreshMetrics.diameter / 2)
-                    .allowsHitTesting(false)
-            }
             .sensoryFeedback(.impact(weight: .medium), trigger: thresholdHits)
-            .sensoryFeedback(.success, trigger: completions)
             .task(id: refreshToken) {
                 guard refreshToken > 0 else { return }
                 await action()
-                completions += 1
                 withAnimation(.easeOut(duration: 0.25)) {
-                    isRefreshing = false
-                    pull = 0
-                }
-            }
-    }
-
-    private var pullGesture: some Gesture {
-        DragGesture(minimumDistance: 8)
-            .onChanged { value in
-                guard !isRefreshing, isAtTop else { return }
-                let distance = value.translation.height
-                // Only a mostly downward drag pulls: row swipes and the notifications page's
-                // horizontal paging must not show the ring.
-                guard distance > 0, distance > abs(value.translation.width) else { return }
-                isDragging = true
-                let next = min(1, distance / PullRefreshMetrics.threshold)
-                // One tick as the pull crosses the point where letting go would refresh.
-                if next >= 1, pull < 1 { thresholdHits += 1 }
-                pull = next
-            }
-            .onEnded { _ in
-                guard isDragging else { return }
-                isDragging = false
-                if pull >= 1 {
-                    isRefreshing = true
-                    pull = 1
-                    refreshToken += 1
-                } else {
-                    withAnimation(.easeOut(duration: 0.2)) { pull = 0 }
+                    coordinator.isRefreshing = false
+                    coordinator.pull = 0
                 }
             }
     }

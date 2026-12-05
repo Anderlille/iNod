@@ -6,6 +6,9 @@ struct CategoryPicker: View {
     @Environment(AccountSession.self) private var account
     @Binding var selection: String
     var sort: Binding<FeedSort>?
+    /// Called right after a board is picked, before the sheet closes. Runs even when the picked
+    /// board is the one already selected, so a search can be confirmed again.
+    var onSelect: ((String) -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
     private var categories: CategoryStore { account.categories }
     private let columns = [GridItem(.adaptive(minimum: 145), spacing: 12)]
@@ -17,6 +20,7 @@ struct CategoryPicker: View {
                     ForEach(categories.items) { category in
                         Button {
                             selection = category.id
+                            onSelect?(category.id)
                             dismiss()
                         } label: {
                             VStack(alignment: .leading, spacing: 16) {

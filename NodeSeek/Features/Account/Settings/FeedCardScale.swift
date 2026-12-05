@@ -79,4 +79,31 @@ enum FeedCardScale: String, CaseIterable, Identifiable {
         case .compact: .caption2
         }
     }
+
+    /// The inbox's page switch reads at the size the reader picked for the rest of the app.
+    var tabFont: Font {
+        switch self {
+        case .standard: .subheadline
+        case .medium: .footnote
+        case .compact: .caption
+        }
+    }
+
+    /// The switch's height. The text keeps its own line height, so this only sets the pill around it.
+    var tabHeight: CGFloat {
+        switch self {
+        case .standard: 38
+        case .medium: 35
+        case .compact: 32
+        }
+    }
+
+    /// Multiplies the switch's side padding and container inset so the pill grows with its text.
+    var tabScale: CGFloat {
+        switch self {
+        case .standard: 1
+        case .medium: 0.9
+        case .compact: 0.8
+        }
+    }
 }

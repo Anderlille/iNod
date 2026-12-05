@@ -7,6 +7,7 @@ struct RootView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.displayScale) private var displayScale
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.scenePhase) private var scenePhase
     #if targetEnvironment(macCatalyst)
     @Environment(MacToolbarModel.self) private var macToolbar: MacToolbarModel?
     #endif
@@ -14,6 +15,8 @@ struct RootView: View {
     @State private var selectedTab = RootTab.initial
     @State private var feedScrollToTopRequest = UUID()
     @State private var showsTopTabs = false
+    private let pullRefresh = PullRefreshCoordinator.shared
+    @State private var topInset: CGFloat = 0
 
     private var usesSidebarAdaptableTabs: Bool {
         #if targetEnvironment(macCatalyst)
@@ -33,6 +36,27 @@ struct RootView: View {
     }
 
     var body: some View {
+        rootContent
+            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { topInset = $0 }
+            // One ring for the whole app, pinned to a screen position rather than to whichever list
+            // is being pulled, so the feed and the notifications page show it at the same height.
+            .overlay(alignment: .top) {
+                PullRefreshRing(progress: pullRefresh.pull, isRefreshing: pullRefresh.isRefreshing)
+                    .padding(.top, topInset + PullRefreshMetrics.centerOffset - PullRefreshMetrics.diameter / 2)
+                    .allowsHitTesting(false)
+            }
+            // Signing in happens on the way into the app and again whenever it comes back to the
+            // foreground; the attendance board says whether today is already done.
+            .task(id: account.user?.id) {
+                await AutoAttendance.runIfNeeded(account: account)
+            }
+            .onChange(of: scenePhase) { _, phase in
+                guard phase == .active else { return }
+                Task { await AutoAttendance.runIfNeeded(account: account) }
+            }
+    }
+
+    @ViewBuilder private var rootContent: some View {
         #if !targetEnvironment(macCatalyst)
         if UIDevice.current.userInterfaceIdiom == .pad {
             GeometryReader { proxy in

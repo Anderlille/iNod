@@ -139,15 +139,15 @@ struct AccountSettingsView: View {
                     HStack(spacing: AccountSettingsMetrics.rowSpacing) {
                         SeekIconTile(symbol: .inkFormatText)
                         VStack(alignment: .leading, spacing: AccountSettingsMetrics.rowLineSpacing) {
-                            Text("首页帖子大小")
+                            Text("布局大小")
                                 .foregroundStyle(Color.seekInk)
-                            Text("调整首页帖子卡片与文字的大小")
+                            Text("调整帖子卡片、文字与通知标签的大小")
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
                         }
                     }
                     SeekSegmentedPicker(
-                        title: "首页帖子大小",
+                        title: "布局大小",
                         selection: $feedCardScale,
                         options: FeedCardScale.allCases,
                         label: \.title

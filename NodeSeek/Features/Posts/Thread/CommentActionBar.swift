@@ -157,6 +157,13 @@ struct CommentActionBar: View {
                 }
             }
             .modifier(DockItemReveal(isShown: revealsItems, order: 0))
+            Divider().frame(height: 20).padding(.horizontal, 2)
+                .modifier(DockItemReveal(isShown: revealsItems, order: 0))
+            // An explicit way out. Tapping elsewhere still folds the dock, but the close button makes
+            // that obvious, and it keeps the dock's last control on the card's trailing edge.
+            Button { setExpanded(false) } label: { CommentToolButtonLabel(symbol: .inkClose) }
+                .accessibilityLabel("关闭操作栏")
+                .modifier(DockItemReveal(isShown: revealsItems, order: 0))
         }
         .buttonStyle(.seekRow)
         .frame(height: DockMetrics.openHeight)

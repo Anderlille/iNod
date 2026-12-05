@@ -26,7 +26,13 @@ struct FeedFilterBar<Search: View, Actions: View>: View {
 
                         search.glassEffect(.regular.interactive(), in: .capsule)
                     }
-                    actions
+                    // With the field open the board picker takes the post button's place, so the
+                    // words being searched and the board they apply to sit side by side.
+                    if isSearchExpanded {
+                        categoryButton
+                    } else {
+                        actions
+                    }
                 }
             } else {
                 GlassEffectContainer(spacing: 8) {

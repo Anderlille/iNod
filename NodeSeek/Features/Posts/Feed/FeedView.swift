@@ -131,6 +131,12 @@ struct FeedView: View {
         #endif
         .onSubmit(of: .search, submitSearch)
         .onChange(of: query) { if query.isEmpty { submittedQuery = "" } }
+        // The folded field is disabled, so it can only take focus once this change has landed. Doing
+        // it here instead of in the expand animation's completion lets the keyboard rise alongside
+        // the animation rather than after it.
+        .onChange(of: isSearchExpanded) { _, expanded in
+            if expanded { isSearchFocused = true }
+        }
         .onChange(of: sort) {
             if Self.remembersSort(isSearch: isSearch, isLinkedPage: isLinkedPage) {
                 UserDefaults.standard.set(sort.rawValue, forKey: Self.sortKey)
@@ -159,7 +165,12 @@ struct FeedView: View {
             Text(failure.message)
         }
         .sheet(isPresented: $showsCategories) {
-            CategoryPicker(selection: $category, sort: showsSortInCategoryPicker ? $sort : nil)
+            CategoryPicker(selection: $category, sort: showsSortInCategoryPicker ? $sort : nil) { _ in
+                // A board picked while the field is open confirms the search straight away, using
+                // whatever has been typed. Submitting also drops focus, which keeps the focus state
+                // in step with the keyboard the sheet just dismissed.
+                if isSearchExpanded { submitSearch() }
+            }
         }
         .sheet(isPresented: $showsEditor) {
             ForumEditorView(request: .init(mode: .newPost, seed: EditorDraft(category: category.isEmpty ? "daily" : category))) { result in
@@ -184,11 +195,9 @@ struct FeedView: View {
     }
 
     private func openSearch() {
-        withAnimation(searchAnimation) {
-            isSearchExpanded = true
-        } completion: {
-            if isSearchExpanded { isSearchFocused = true }
-        }
+        // Focus is requested by the isSearchExpanded observer below. Waiting for this animation to
+        // finish, as it used to, put a quarter of a second between the tap and the keyboard.
+        withAnimation(searchAnimation) { isSearchExpanded = true }
     }
 
     private func closeSearch() {
@@ -212,9 +221,8 @@ struct FeedView: View {
     private var postList: some View {
         ScrollViewReader { proxy in
             feedList
-                // The ring has to hang off the list itself: it reads the list's scroll geometry to
-                // tell whether a pull starts from the top.
-                .pullRefreshRing { await load(reset: true, force: true) }
+                // Reports the pull; the ring itself is drawn once at the root of the app.
+                .pullRefreshGesture { await load(reset: true, force: true) }
                 .onChange(of: scrollToTopRequest) {
                     guard scrollToTopRequest != nil else { return }
                     withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) {

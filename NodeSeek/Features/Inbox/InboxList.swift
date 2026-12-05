@@ -47,7 +47,7 @@ struct InboxList<Item: Identifiable, LeadingContent: View, Row: View>: View {
         .scrollContentBackground(.hidden)
         .scrollEdgeEffectStyle(.soft, for: .top)
         .readableContentMargins()
-        .pullRefreshRing {
+        .pullRefreshGesture {
             isRefreshing = true
             defer { isRefreshing = false }
             await reload()

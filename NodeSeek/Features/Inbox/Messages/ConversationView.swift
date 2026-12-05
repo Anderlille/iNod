@@ -34,9 +34,11 @@ struct ConversationView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     ConversationTimeline(messages: data.items, userID: userID, outbox: outbox,
-                                         visibilityChanged: updateVisibility) { row in
-                        account.inbox.retryMessage(row, peerID: peer.id, userID: userID)
-                    }
+                                         visibilityChanged: updateVisibility,
+                                         retry: { row in
+                                             account.inbox.retryMessage(row, peerID: peer.id, userID: userID)
+                                         },
+                                         quote: quote)
                 }
                 .defaultScrollAnchor(.bottom)
                 .defaultScrollAnchor(isNearBottom ? .bottom : .top, for: .sizeChanges)
@@ -180,6 +182,18 @@ struct ConversationView: View {
         } catch {
             if loadID == nil, account.revision == revision, !Task.isCancelled { self.error = LoadFailure(error) }
         }
+    }
+
+    /// Drops the message into the composer as a Markdown quote, ready to answer.
+    ///
+    /// The site only accepts a new message, so quoting is the only way to point at an older one.
+    private func quote(_ message: DirectMessage) {
+        let quoted = message.content
+            .split(separator: "\n", omittingEmptySubsequences: false)
+            .map { "> \($0)" }
+            .joined(separator: "\n")
+        draft.content += draft.content.isEmpty ? "\(quoted)\n\n" : "\n\(quoted)\n\n"
+        isFocused = true
     }
 
     private func send() {

@@ -21,8 +21,8 @@ final class DesignChecklistTests: XCTestCase {
         assertEven(side: card.frame.maxX - dock.frame.maxX, bottom: card.frame.maxY - dock.frame.maxY, "Folded dock")
 
         dock.tap()
-        // Signed out, nothing goes past a quote, so the quote button ends the opened dock.
-        let last = card.buttons["引用回复"]
+        // The close button always ends the opened dock, whatever else the reply offers.
+        let last = card.buttons["关闭操作栏"]
         XCTAssertTrue(last.waitForExistence(timeout: 3))
         // Let the opening spring settle before measuring.
         XCTAssertTrue(last.wait(for: \.isHittable, toEqual: true, timeout: 3))
