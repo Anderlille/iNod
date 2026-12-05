@@ -23,14 +23,11 @@ struct MarkdownCodeBlock: View {
     }
 
     var body: some View {
-        // A pasted terminal report wraps so the whole width stays readable on a phone;
-        // source code keeps its lines and scrolls sideways instead.
+        // A pasted terminal report is scaled down until its widest line fills the reader's width, so the
+        // whole report reads at once; source code keeps its lines and scrolls sideways instead.
         Group {
             if isTerminal {
-                Text(content)
-                    .foregroundStyle(Color(white: 0.9))
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                FittedTerminalText(content: content)
                     .padding(14)
             } else {
                 ScrollView(.horizontal) {
@@ -45,6 +42,31 @@ struct MarkdownCodeBlock: View {
             }
         }
         .background(isTerminal ? Color(white: 0.1) : Color.seekTray.opacity(0.65), in: .rect(cornerRadius: 12))
+    }
+
+    /// Draws the report at its natural size, then scales the whole block down to the width it is given.
+    private struct FittedTerminalText: View {
+        let content: AttributedString
+        @State private var naturalSize: CGSize = .zero
+        @State private var availableWidth: CGFloat = 0
+
+        private var scale: CGFloat {
+            guard naturalSize.width > 0, availableWidth > 0 else { return 1 }
+            return min(1, availableWidth / naturalSize.width)
+        }
+
+        var body: some View {
+            Text(content)
+                .foregroundStyle(Color(white: 0.9))
+                .textSelection(.enabled)
+                .fixedSize(horizontal: true, vertical: true)
+                // Measured before the scale, so this is the report's own width.
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { naturalSize = $0 }
+                .scaleEffect(scale, anchor: .topLeading)
+                .frame(width: naturalSize.width * scale, height: naturalSize.height * scale, alignment: .topLeading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { availableWidth = $0 }
+        }
     }
 
     private static func color(_ color: ANSIColor) -> Color {
