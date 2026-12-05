@@ -536,11 +536,14 @@ struct FeedView: View {
             if reset {
                 // A refresh swaps the whole page. Letting the list animate the rows it adds, drops and
                 // moves makes the feed jump for a frame, and only when the new page differs from the old.
+                // `hasNextPage` decides whether the "load more" row exists at all, so it moves too.
                 var transaction = Transaction()
                 transaction.disablesAnimations = true
                 withTransaction(transaction) {
                     posts = result.posts
                     pinnedPosts = result.pinnedPosts
+                    page = requestedPage
+                    hasNextPage = result.hasNextPage
                 }
             } else {
                 var pinnedIDs = Set(pinnedPosts.map(\.id))
@@ -552,14 +555,19 @@ struct FeedView: View {
                 var existingIDs = pinnedIDs
                 existingIDs.formUnion(posts.map(\.id))
                 posts += result.posts.filter { existingIDs.insert($0.id).inserted }
+                page = requestedPage
+                hasNextPage = result.hasNextPage
             }
-            page = requestedPage
-            hasNextPage = result.hasNextPage
         } catch is CancellationError { return }
         catch {
             guard !Task.isCancelled, loadID == operation, requestKey == request else { return }
             account.synchronizeAfterRequest(expectedRevision: sessionRevision)
-            if reset { self.error = LoadFailure(error) }
+            if reset {
+                // The failure banner and the top margin trade places, which the list would animate.
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) { self.error = LoadFailure(error) }
+            }
             else { nextPageError = SiteError.displayMessage(for: error) }
         }
     }
