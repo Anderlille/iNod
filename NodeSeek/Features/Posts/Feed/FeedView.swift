@@ -529,8 +529,17 @@ struct FeedView: View {
         let route = route(page: requestedPage)
         loadedRefreshID = refreshID
         if reset {
-            if loadedKey != key { posts = []; pinnedPosts = []; hasNextPage = false; page = 1 }
-            if posts.isEmpty, pinnedPosts.isEmpty, let cached: FeedPage = account.website.cached(key: key) {
+            if loadedKey != key {
+                page = 1
+                // Swap straight to the new key's cached page. Emptying the list first left it blank
+                // for the length of the request, which showed through the floating tab bar's glass
+                // as a dark band whenever the search closed.
+                if let cached: FeedPage = account.website.cached(key: key) {
+                    posts = cached.posts
+                    pinnedPosts = cached.pinnedPosts
+                    hasNextPage = cached.hasNextPage
+                }
+            } else if posts.isEmpty, pinnedPosts.isEmpty, let cached: FeedPage = account.website.cached(key: key) {
                 posts = cached.posts; pinnedPosts = cached.pinnedPosts; hasNextPage = cached.hasNextPage
             }
             loadedKey = key
@@ -578,7 +587,12 @@ struct FeedView: View {
                 // The failure banner and the top margin trade places, which the list would animate.
                 var transaction = Transaction()
                 transaction.disablesAnimations = true
-                withTransaction(transaction) { self.error = LoadFailure(error) }
+                withTransaction(transaction) {
+                    self.error = LoadFailure(error)
+                    // The rows still on screen belong to the previous key, so clear the marker and
+                    // let the next attempt fetch instead of returning early as "already loaded".
+                    loadedKey = nil
+                }
             }
             else { nextPageError = SiteError.displayMessage(for: error) }
         }
