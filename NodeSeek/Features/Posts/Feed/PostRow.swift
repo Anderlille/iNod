@@ -5,7 +5,7 @@ struct PostRow: View {
     let post: PostSummary
     var isSelected = false
     @Environment(\.dynamicTypeSize) private var typeSize
-    @ScaledMetric(relativeTo: .subheadline) private var avatarSize: CGFloat = 22
+    @ScaledMetric(relativeTo: .subheadline) private var avatarSize: CGFloat = 26
     @AppStorage("feedCardScale") private var cardScale = FeedCardScale.standard
     @AppStorage("feedTitleLines") private var titleLines = FeedTitleLines.three
 
@@ -16,12 +16,12 @@ struct PostRow: View {
         let date = post.parsedActivityDate
         let shape = RoundedRectangle(cornerRadius: cardScale.cornerRadius, style: .continuous)
         VStack(alignment: .leading, spacing: cardScale.stackSpacing) {
-            header
             title
                 .font(cardScale.titleFont).foregroundStyle(Color.seekInk)
                 .lineSpacing(2)
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
+            header
             PostMetadata(post: post, placement: .card(date), cardFont: cardScale.metadataFont)
         }
         .padding(cardScale.cardPadding)
@@ -60,7 +60,7 @@ struct PostRow: View {
     private var header: some View {
         HStack(spacing: cardScale.headerSpacing) {
             AvatarView(name: post.author, url: post.avatarURL, size: min(avatarSize * cardScale.avatarFactor, 32))
-            Text(post.author).font(cardScale.authorFont).foregroundStyle(Color.seekInk).lineLimit(1)
+            Text(post.author).font(cardScale.authorFont).foregroundStyle(.secondary).lineLimit(1)
             // Read the pin together with the author, not alone in the corner.
             if post.pinned {
                 PostPinLabel()
