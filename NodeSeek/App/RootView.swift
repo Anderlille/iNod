@@ -92,6 +92,9 @@ struct RootView: View {
                                 .allowsHitTesting(false)
                         }
                     }
+                    .background {
+                        TabBarCanvasBackground().allowsHitTesting(false)
+                    }
                     #endif
                     #if DEBUG && !targetEnvironment(macCatalyst)
                     .background {
