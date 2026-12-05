@@ -86,8 +86,23 @@ final class SiteReader {
     }
 
     private func scriptData(_ script: String, arguments: [String: Any] = [:]) async throws -> Data {
-        try checkedScriptData(await runScript(script, arguments: arguments))
+        try await withResumeRetry { try checkedScriptData(await runScript(script, arguments: arguments)) }
     }
+
+    /// The system rebuilds the web view's network process while the app is suspended, so the first request
+    /// after the app comes back can fail even though the connection is fine. One more try a moment later lands.
+    private func withResumeRetry<T>(_ operation: () async throws -> T) async throws -> T {
+        do { return try await operation() }
+        catch let error as URLError where Self.resumeErrorCodes.contains(error.code) {
+            try? await Task.sleep(for: .milliseconds(700))
+            try Task.checkCancellation()
+            return try await operation()
+        }
+    }
+
+    private static let resumeErrorCodes: Set<URLError.Code> = [
+        .notConnectedToInternet, .networkConnectionLost, .cannotConnectToHost, .cannotFindHost
+    ]
 
     private func runScript(_ script: String, arguments: [String: Any] = [:]) async throws -> Any? {
         let boundedScript = #"""
@@ -194,18 +209,20 @@ final class SiteReader {
     }
 
     func documentData(_ url: URL, extraction: String, checkingPostAccess: Bool = false) async throws -> Data {
-        if page.url == nil || authentication == nil { _ = try await account() }
-        needsWebsite = false
-        if loadedDocument == url {
-            loadedDocument = nil
-            do { return try readDocument(await runScript(SiteScripts.loadedDocument(extraction))) }
-            catch is CancellationError { throw CancellationError() }
-            catch { }
+        try await withResumeRetry {
+            if page.url == nil || authentication == nil { _ = try await account() }
             needsWebsite = false
+            if loadedDocument == url {
+                loadedDocument = nil
+                do { return try readDocument(await runScript(SiteScripts.loadedDocument(extraction))) }
+                catch is CancellationError { throw CancellationError() }
+                catch { }
+                needsWebsite = false
+            }
+            return try readDocument(await runScript(
+                SiteScripts.document(extraction, checkingPostAccess: checkingPostAccess), arguments: ["path": url.absoluteString]
+            ))
         }
-        return try readDocument(await runScript(
-            SiteScripts.document(extraction, checkingPostAccess: checkingPostAccess), arguments: ["path": url.absoluteString]
-        ))
     }
 
     private func readDocument(_ result: Any?) throws -> Data {
