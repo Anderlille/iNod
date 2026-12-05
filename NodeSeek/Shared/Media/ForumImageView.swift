@@ -11,32 +11,55 @@ struct ForumImageView: View {
     @Environment(\.defersForumImagesUntilVisible) private var defersLoading
     @Namespace private var source
     @State private var gallery: ImageGallery?
+    @State private var svg: String?
 
     var body: some View {
         let item = ImageGallery.Item(url: url, alt: alt)
-        ForumImageContent(url: url, size: size, defersLoading: defersLoading, prioritized: defersLoading || size == .thumbnail) { image in
-            if let link {
-                Link(destination: link) {
-                    Image(image, scale: 1, label: Text(verbatim: item.label)).resizable().scaledToFit()
-                        .clipShape(.rect(cornerRadius: 12))
+        Group {
+            if let svg {
+                if let link {
+                    Link(destination: link) { SVGImageView(svg: svg) }
+                        .accessibilityHint("打开链接")
+                } else {
+                    SVGImageView(svg: svg)
                 }
-                .accessibilityHint("打开链接")
             } else {
-                Button {
-                    let opened = ImageGallery(items: [item], startIndex: 0, initialImage: image, source: source)
-                    if let onOpenImages { onOpenImages(opened) }
-                    else { gallery = opened }
-                } label: {
-                    Image(image, scale: 1, label: Text(verbatim: item.label)).resizable().scaledToFit()
-                        .clipShape(.rect(cornerRadius: 12))
+                ForumImageContent(url: url, size: size, defersLoading: defersLoading, prioritized: defersLoading || size == .thumbnail) { image in
+                    if let link {
+                        Link(destination: link) {
+                            Image(image, scale: 1, label: Text(verbatim: item.label)).resizable().scaledToFit()
+                                .clipShape(.rect(cornerRadius: 12))
+                        }
+                        .accessibilityHint("打开链接")
+                    } else {
+                        Button {
+                            let opened = ImageGallery(items: [item], startIndex: 0, initialImage: image, source: source)
+                            if let onOpenImages { onOpenImages(opened) }
+                            else { gallery = opened }
+                        } label: {
+                            Image(image, scale: 1, label: Text(verbatim: item.label)).resizable().scaledToFit()
+                                .clipShape(.rect(cornerRadius: 12))
+                        }
+                        .matchedTransitionSource(id: source, in: source) { $0.clipShape(.rect(cornerRadius: 12)) }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("打开全屏图片")
+                    }
                 }
-                .matchedTransitionSource(id: source, in: source) { $0.clipShape(.rect(cornerRadius: 12)) }
-                .buttonStyle(.plain)
-                .accessibilityHint("打开全屏图片")
             }
         }
         .id(url)
+        .task(id: url) {
+            // ImageIO decodes the raster formats, so only a URL that might serve something else is sniffed.
+            guard svg == nil, Self.mayServeSVG(url) else { return }
+            svg = try? await ForumImageLoader.shared.svgText(for: url)
+        }
         .fullScreenCover(item: $gallery) { ImageViewer(gallery: $0, initialImageIsThumbnail: size == .thumbnail) }
+    }
+
+    static func mayServeSVG(_ url: URL) -> Bool {
+        let ext = url.pathExtension.lowercased()
+        guard !ext.isEmpty, ext != "svg" else { return true }
+        return !["png", "jpg", "jpeg", "gif", "webp", "avif", "bmp", "heic", "heif", "tiff"].contains(ext)
     }
 }
 

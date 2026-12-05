@@ -107,6 +107,20 @@ public actor ForumImageLoader {
         for waiter in download.waiters.values { waiter.resume(with: result) }
     }
 
+    /// ImageIO cannot decode SVG, so the reader draws it in a web view instead.
+    public func svgText(for url: URL) async throws -> String? {
+        let data = try await Self.imageData(for: url, session: session, cachePolicy: .returnCacheDataElseLoad)
+        guard Self.looksLikeSVG(data) else { return nil }
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    static func looksLikeSVG(_ data: Data) -> Bool {
+        let head = String(decoding: data.prefix(512), as: UTF8.self)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+        return head.hasPrefix("<?xml") || head.hasPrefix("<svg") || head.hasPrefix("<!doctype svg")
+    }
+
     public struct OriginalImage: Sendable {
         public let data: Data
         public let type: UTType
