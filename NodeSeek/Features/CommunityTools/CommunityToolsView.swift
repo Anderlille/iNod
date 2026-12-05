@@ -7,6 +7,10 @@ struct CommunityToolsView: View {
     @Environment(\.openAppDestination) private var openDestination
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var showsSignIn = false
+    @State private var showsMail = false
+
+    /// NodeSeek's mailbox is its own service, reached with the same account.
+    private static let mailURL = URL(string: "https://seek.li/")!
 
     var body: some View {
         List {
@@ -35,6 +39,18 @@ struct CommunityToolsView: View {
                 .accessibilityIdentifier("community-row-rulings")
                 .communityRowStyle()
 
+                Button {
+                    showsMail = true
+                } label: {
+                    SettingsRowContent(
+                        title: "NodeSeek 邮箱",
+                        subtitle: "用 NodeSeek 账号登录 seek.li，在应用内打开",
+                        symbol: .inkWriteMail
+                    )
+                }
+                .accessibilityIdentifier("community-row-mail")
+                .communityRowStyle()
+
                 invitationsEntry
                     .listRowInsets(CommunityMetrics.lastCommunityRowInsets)
             } header: {
@@ -50,6 +66,9 @@ struct CommunityToolsView: View {
         .toolbar(.hidden, for: .tabBar)
         .sheet(isPresented: $showsSignIn) {
             SignInView()
+        }
+        .sheet(isPresented: $showsMail) {
+            WebsiteView(initialURL: Self.mailURL)
         }
     }
 

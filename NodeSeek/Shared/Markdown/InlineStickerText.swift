@@ -29,7 +29,7 @@ struct InlineStickerText: View {
             let prepared: [RenderSegment] = segments.map { segment in
                 switch segment {
                 case .text(let value):
-                    let text = ForumText.attributed(value, baseURL: documentURL)
+                    let text = attributed(value)
                     return .text(Text(text), hasLinks: text.runs.contains { $0.link != nil })
                 case .sticker(let sticker): return .sticker(sticker)
                 }
@@ -51,12 +51,24 @@ struct InlineStickerText: View {
                 }
             }
         } else {
-            let text = ForumText.attributed(markdown, baseURL: documentURL)
+            let text = attributed(markdown)
             TextWithTrailingLabel(text: Text(text).font(font), label: trailingLabel,
                                   hasLinks: text.runs.contains { $0.link != nil })
                 .lineSpacing(lineSpacing)
                 .frame(maxWidth: expands ? .infinity : nil, alignment: .leading)
         }
+    }
+
+    /// Parses the inline markdown and pins every link to the app's ink green.
+    ///
+    /// A quote block draws its text in secondary grey, which would otherwise drag an @mention down
+    /// with it; the mention is a link, so colouring the run itself keeps it green everywhere.
+    private func attributed(_ value: String) -> AttributedString {
+        var text = ForumText.attributed(value, baseURL: documentURL)
+        for range in text.runs.filter({ $0.link != nil }).map(\.range) {
+            text[range].foregroundColor = Color.seekGreen
+        }
+        return text
     }
 
     private func rendered(_ segments: [RenderSegment], at date: Date) -> Text {

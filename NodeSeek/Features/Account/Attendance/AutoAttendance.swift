@@ -56,6 +56,7 @@ struct AutoAttendanceSection: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            .tint(Color.seekGreen)
             .accessibilityIdentifier("auto-attendance-toggle")
 
             if isEnabled {

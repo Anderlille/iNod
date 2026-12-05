@@ -52,5 +52,7 @@ struct MessageComposer: View {
         .padding(.horizontal, SeekLayout.gutter)
         .padding(.vertical, 8)
         .readableColumn()
+        // Glass samples what is behind it; the inset has no backdrop of its own.
+        .background(SeekCanvas())
     }
 }

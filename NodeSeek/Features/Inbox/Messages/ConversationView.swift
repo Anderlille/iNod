@@ -85,6 +85,10 @@ struct ConversationView: View {
                 onPreview: { isFocused = false; showsPreview = true },
                 onSend: send)
         }
+        // The composer sits in the bottom inset, outside the page's own canvas. Without a backdrop
+        // there, the glass has nothing to sample and the area under it shows the window's black
+        // once the keyboard leaves.
+        .background(SeekCanvas())
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 NavigationLink(value: MemberDestination.profile(peer.id)) {

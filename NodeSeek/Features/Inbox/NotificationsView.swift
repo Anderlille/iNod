@@ -96,13 +96,17 @@ struct NotificationsView: View {
     /// The two inbox pages as a native-looking pill switch: one capsule holding both labels, the
     /// selected one carried by a card-coloured pill that slides between them.
     private var tabPicker: some View {
-        HStack(spacing: 2) {
-            ForEach(NotificationTab.allCases) { tab in
-                tabButton(tab)
+        GlassEffectContainer(spacing: 2) {
+            HStack(spacing: 2) {
+                ForEach(NotificationTab.allCases) { tab in
+                    tabButton(tab)
+                }
             }
+            .padding(3)
+            // The native liquid-glass capsule instead of a tinted fill, so the switch reads as a
+            // system control in both appearances.
+            .glassEffect(.regular, in: .capsule)
         }
-        .padding(3)
-        .background(Color.seekTray.opacity(0.65), in: .capsule)
         .animation(reduceMotion ? nil : NotificationTab.animation(reduceMotion: false), value: selection)
     }
 
@@ -129,6 +133,8 @@ struct NotificationsView: View {
                 if isSelected {
                     Capsule()
                         .fill(Color.seekCard)
+                        // A hairline edge keeps the chosen page obvious on top of the glass.
+                        .overlay { Capsule().strokeBorder(Color.seekHairline, lineWidth: 0.5) }
                         .matchedGeometryEffect(id: "inbox-tab", in: indicator)
                 }
             }

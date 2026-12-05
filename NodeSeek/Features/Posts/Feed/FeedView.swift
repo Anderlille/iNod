@@ -195,6 +195,8 @@ struct FeedView: View {
     }
 
     private func openSearch() {
+        // Every search starts from every board, not from whatever the feed was last filtered to.
+        category = ""
         // Focus is requested by the isSearchExpanded observer below. Waiting for this animation to
         // finish, as it used to, put a quarter of a second between the tap and the keyboard.
         withAnimation(searchAnimation) { isSearchExpanded = true }
