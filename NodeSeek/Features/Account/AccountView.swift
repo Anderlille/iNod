@@ -118,11 +118,7 @@ struct AccountView: View {
                         Image(.inkSettings)
                             .font(.body.weight(.medium))
                             .foregroundStyle(Color.seekButtonIcon)
-                            .frame(width: 44, height: 44)
-                            .contentShape(.circle)
                     }
-                    .buttonStyle(.plain)
-                    .glassEffect(.regular.interactive(), in: .circle)
                     .accessibilityIdentifier("account-settings-bubble")
                     .accessibilityLabel("账号设置")
                 }

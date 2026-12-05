@@ -7,6 +7,7 @@ struct PostRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .subheadline) private var avatarSize: CGFloat = 22
     @AppStorage("feedCardScale") private var cardScale = FeedCardScale.standard
+    @AppStorage("feedTitleLines") private var titleLines = FeedTitleLines.three
 
     static let cornerRadius: CGFloat = 22
     static let listVerticalInset: CGFloat = 6
@@ -52,7 +53,7 @@ struct PostRow: View {
         if post.pinned {
             Text(post.title).lineLimit(2)
         } else {
-            Text(post.title).lineLimit(typeSize.isAccessibilitySize ? nil : 3)
+            Text(post.title).lineLimit(typeSize.isAccessibilitySize ? nil : titleLines.rawValue)
         }
     }
 

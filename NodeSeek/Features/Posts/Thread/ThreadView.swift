@@ -33,6 +33,7 @@ struct ThreadView: View {
     @State private var isLoading = true
     @State private var showsVerification = false
     @State private var showsSignIn = false
+    @State private var browserLink: BrowserLink?
     @State private var isWritingReply = false
     @State private var pendingReply: ThreadReplyRequest?
     @State private var editorRequest: EditorRequest?
@@ -207,11 +208,19 @@ struct ThreadView: View {
                 } else {
                     openURL(url)
                 }
-            default:
+            case .native:
                 openURL(url)
+            default:
+                // Links the app has no screen for open in the in-app browser instead of leaving the app.
+                #if targetEnvironment(macCatalyst)
+                openURL(url)
+                #else
+                browserLink = BrowserLink(url: url)
+                #endif
             }
             return .handled
         })
+        .sheet(item: $browserLink) { InAppBrowserHost(url: $0.url) }
         .onChange(of: isLoading) { _, loading in
             if !loading { locateRequestedFloor() }
         }

@@ -8,6 +8,7 @@ struct AccountSettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("appearance") private var appearance = AppAppearance.system
     @AppStorage("feedCardScale") private var feedCardScale = FeedCardScale.standard
+    @AppStorage("feedTitleLines") private var feedTitleLines = FeedTitleLines.three
     @AppStorage("showsBlockedContent") private var showsBlocked = false
     @State private var confirmsSignOut = false
     @State private var confirmsSwitch = false
@@ -152,6 +153,28 @@ struct AccountSettingsView: View {
                         label: \.title
                     )
                     .accessibilityIdentifier("settings-feed-card-scale-picker")
+                }
+                .padding(.vertical, 2)
+                .settingsRowStyle(alignSeparator: false)
+
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(spacing: AccountSettingsMetrics.rowSpacing) {
+                        SeekIconTile(symbol: .inkFormatText)
+                        VStack(alignment: .leading, spacing: AccountSettingsMetrics.rowLineSpacing) {
+                            Text("首页帖子标题行数")
+                                .foregroundStyle(Color.seekInk)
+                            Text("超过行数的标题会被截断，置顶帖固定两行")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    SeekSegmentedPicker(
+                        title: "首页帖子标题行数",
+                        selection: $feedTitleLines,
+                        options: FeedTitleLines.allCases,
+                        label: \.title
+                    )
+                    .accessibilityIdentifier("settings-feed-title-lines-picker")
                 }
                 .padding(.vertical, 2)
                 .settingsRowStyle(alignSeparator: false)

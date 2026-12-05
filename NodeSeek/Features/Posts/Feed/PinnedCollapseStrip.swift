@@ -13,9 +13,6 @@ struct PinnedCollapseStrip: View {
             }
         } label: {
             HStack(spacing: 6) {
-                Capsule()
-                    .fill(Color.secondary.opacity(0.35))
-                    .frame(width: 22, height: 4)
                 Text(isCollapsed ? "置顶 \(count) 条" : "置顶")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
@@ -23,8 +20,11 @@ struct PinnedCollapseStrip: View {
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(.secondary)
             }
-            .frame(maxWidth: .infinity, minHeight: 24)
-            .contentShape(.rect)
+            .frame(maxWidth: .infinity, minHeight: 22)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 4)
+            .background(Color.seekTray, in: .capsule)
+            .contentShape(.capsule)
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("pinned-collapse-strip")
