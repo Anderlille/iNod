@@ -23,15 +23,27 @@ struct MarkdownCodeBlock: View {
     }
 
     var body: some View {
-        ScrollView(.horizontal) {
-            Text(content)
-                .foregroundStyle(isTerminal ? Color(white: 0.9) : .primary)
-                .textSelection(.enabled)
-                .fixedSize(horizontal: true, vertical: true)
-                .padding(14)
+        // A pasted terminal report wraps so the whole width stays readable on a phone;
+        // source code keeps its lines and scrolls sideways instead.
+        Group {
+            if isTerminal {
+                Text(content)
+                    .foregroundStyle(Color(white: 0.9))
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(14)
+            } else {
+                ScrollView(.horizontal) {
+                    Text(content)
+                        .foregroundStyle(.primary)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: true, vertical: true)
+                        .padding(14)
+                }
+                .contentMargins(.horizontal, 0, for: .scrollContent)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
-        .contentMargins(.horizontal, 0, for: .scrollContent)
-        .frame(maxWidth: .infinity, alignment: .leading)
         .background(isTerminal ? Color(white: 0.1) : Color.seekTray.opacity(0.65), in: .rect(cornerRadius: 12))
     }
 
