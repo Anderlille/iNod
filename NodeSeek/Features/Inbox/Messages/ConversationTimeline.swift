@@ -92,12 +92,13 @@ struct ConversationTimeline: View {
     /// Received messages are marked read as soon as they scroll into view, so their state would
     /// always say the same thing; only the reader's own messages carry useful information.
     private func label(for message: DirectMessage, date: Date?, own: Bool) -> Text? {
-        let time: Text? = date.map { Text($0, format: .dateTime.hour().minute()) }
-            ?? (message.createdAt.isEmpty ? nil : Text(verbatim: message.createdAt))
-        guard own else { return time }
+        // iOS 26 deprecates joining `Text` with `+`, so the caption is built as one string first.
+        let time: String? = date.map { $0.formatted(.dateTime.hour().minute()) }
+            ?? (message.createdAt.isEmpty ? nil : message.createdAt)
         let state = message.viewed ? "已读" : "未读"
-        // iOS 26 deprecates joining `Text` with `+`; interpolation keeps them as one run.
-        return time.map { Text("\($0) · \(state)") } ?? Text(state)
+        guard own else { return time.map { Text(verbatim: $0) } }
+        guard let time else { return Text(verbatim: state) }
+        return Text(verbatim: "\(time) · \(state)")
     }
 
     private func joins(_ message: DirectMessage, _ date: Date?, _ neighbor: DirectMessage?, _ neighborDate: Date?) -> Bool {
