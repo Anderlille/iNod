@@ -63,7 +63,7 @@ struct PostRow: View {
     private var authorRow: some View {
         HStack(spacing: cardScale.headerSpacing) {
             Text(post.author).font(cardScale.authorFont).foregroundStyle(.secondary).lineLimit(1)
-            MemberBadges(uid: post.authorID)
+            // The feed leaves the author's level out; the thread's comments still show it.
             // Read the pin together with the author, not alone in the corner.
             if post.pinned {
                 PostPinLabel()
@@ -90,7 +90,7 @@ extension View {
     /// List row chrome for a `PostRow` card floating on the canvas.
     func postCardRow() -> some View {
         listRowSeparator(.hidden)
-            .listRowBackground(Color.clear)
+            .listRowBackground(Color.clear.disablesListBounce())
             .listRowInsets(EdgeInsets(top: PostRow.listVerticalInset, leading: 16,
                                       bottom: PostRow.listVerticalInset, trailing: 16))
     }

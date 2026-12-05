@@ -136,7 +136,6 @@ struct FeedView: View {
                 UserDefaults.standard.set(sort.rawValue, forKey: Self.sortKey)
             }
         }
-        .refreshable { await load(reset: true, force: true) }
         .menuRefreshable { await load(reset: true, force: true) }
         .task(id: requestKey) { await load(reset: true) }
         .task(id: account.revision) { if !recommended { await categories.refresh() } }
@@ -213,6 +212,9 @@ struct FeedView: View {
     private var postList: some View {
         ScrollViewReader { proxy in
             feedList
+                // The ring has to hang off the list itself: it reads the list's scroll geometry to
+                // tell whether a pull starts from the top.
+                .pullRefreshRing { await load(reset: true, force: true) }
                 .onChange(of: scrollToTopRequest) {
                     guard scrollToTopRequest != nil else { return }
                     withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) {

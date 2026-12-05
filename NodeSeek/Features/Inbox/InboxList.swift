@@ -31,7 +31,7 @@ struct InboxList<Item: Identifiable, LeadingContent: View, Row: View>: View {
                 ForEach(items, content: row)
                     .listRowInsets(EdgeInsets(top: PostRow.listVerticalInset, leading: 0,
                                               bottom: PostRow.listVerticalInset, trailing: 0))
-                    .listRowBackground(Color.clear)
+                    .listRowBackground(Color.clear.disablesListBounce())
                     .listRowSeparator(.hidden)
             } else {
                 // Keep the list scrollable when neither a search field nor inbox rows are visible.
@@ -47,7 +47,7 @@ struct InboxList<Item: Identifiable, LeadingContent: View, Row: View>: View {
         .scrollContentBackground(.hidden)
         .scrollEdgeEffectStyle(.soft, for: .top)
         .readableContentMargins()
-        .refreshable {
+        .pullRefreshRing {
             isRefreshing = true
             defer { isRefreshing = false }
             await reload()
