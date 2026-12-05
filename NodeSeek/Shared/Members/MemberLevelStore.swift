@@ -29,18 +29,24 @@ final class MemberLevelStore {
     }
 }
 
-/// A member's level, and the badge the site itself puts beside their name.
+/// A member's level, and the badges the site itself puts beside their name.
 struct MemberBadges: View {
     let uid: Int?
     /// The site's own badge. The post's author already shows 楼主, so that one is not repeated.
     var title: String? = nil
+    var roles: [ForumRole] = []
     @Environment(AccountSession.self) private var account
     private let store = MemberLevelStore.shared
 
     var body: some View {
         HStack(spacing: 4) {
             if let title, !title.isEmpty, title != "楼主" {
-                CommentBadge(title: title, tint: .secondary)
+                CommentBadge(title: title, tint: .seekGreen)
+            }
+            ForEach(roles, id: \.name) { role in
+                if let text = role.displayText, !text.isEmpty {
+                    CommentBadge(title: text, tint: .seekGreen)
+                }
             }
             if let uid, let level = store.level(for: uid) {
                 CommentBadge(title: "Lv \(level)", tint: .secondary)
