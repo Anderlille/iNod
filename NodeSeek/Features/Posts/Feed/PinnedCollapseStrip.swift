@@ -13,17 +13,22 @@ struct PinnedCollapseStrip: View {
             }
         } label: {
             HStack(spacing: 6) {
+                Image(.inkPinnedPost)
+                    .imageScale(.small)
+                    .foregroundStyle(Color.seekGreen)
+                    .accessibilityHidden(true)
                 Text(isCollapsed ? "置顶 \(count) 条" : "置顶")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
+                Spacer(minLength: 0)
                 Image(systemName: "chevron.down")
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(.secondary)
             }
-            .frame(maxWidth: .infinity, minHeight: 22)
+            .frame(maxWidth: .infinity, minHeight: 18, alignment: .leading)
             .padding(.horizontal, 12)
-            .padding(.vertical, 4)
-            .background(Color.seekTray, in: .capsule)
+            .padding(.vertical, 2)
+            .background(Color.seekCard, in: .capsule)
             .contentShape(.capsule)
         }
         .buttonStyle(.plain)
