@@ -59,9 +59,6 @@ public final class SiteDataStore {
 
     public var needsWebsite: Bool { reader.needsWebsite }
 
-    /// Tells the reader the scene came back to the foreground, so its first request may retry once.
-    public func noteResume() { reader.noteResume() }
-
     func bootstrap(force: Bool = false) async throws -> AuthenticationSnapshot {
         if let bootstrapTask { return try await bootstrapTask.task.value }
         if !force, let snapshot, let bootstrapDate, Date.now.timeIntervalSince(bootstrapDate) < 60 { return snapshot }
