@@ -19,6 +19,8 @@ final class SiteReader {
     /// The address the page has just finished loading, until something reads it.
     /// The sign-in check loads the default feed, so the first feed request needn't fetch it again.
     private var loadedDocument: URL?
+    /// When the scene last came back to the foreground, until the resume retry has been spent.
+    private var resumedAt: Date?
     private static let firstDocument = NodeSeekRoute.feed(category: "", sort: .replyTime, page: 1).url
 
     func resetAuthentication() {
@@ -91,14 +93,32 @@ final class SiteReader {
 
     /// The system rebuilds the web view's network process while the app is suspended, so the first request
     /// after the app comes back can fail even though the connection is fine. One more try a moment later lands.
+    ///
+    /// Only a request made just after the app returned to the foreground earns that retry. Waiting 700 ms on
+    /// every connection error kept ordinary loads in their loading layout far longer than they used to be,
+    /// and a screen still resizing under a zoom transition is what stalled pops.
     private func withResumeRetry<T>(_ operation: () async throws -> T) async throws -> T {
         do { return try await operation() }
         catch let error as URLError where Self.resumeErrorCodes.contains(error.code) {
+            guard isResuming else { throw error }
+            resumedAt = nil
             try? await Task.sleep(for: .milliseconds(700))
             try Task.checkCancellation()
             return try await operation()
         }
     }
+
+    /// Called when the scene comes back to the foreground; cleared once the retry has been spent.
+    func noteResume() {
+        resumedAt = .now
+    }
+
+    private var isResuming: Bool {
+        guard let resumedAt else { return false }
+        return Date.now.timeIntervalSince(resumedAt) < Self.resumeWindow
+    }
+
+    private static let resumeWindow: TimeInterval = 5
 
     private static let resumeErrorCodes: Set<URLError.Code> = [
         .notConnectedToInternet, .networkConnectionLost, .cannotConnectToHost, .cannotFindHost

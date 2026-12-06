@@ -49,8 +49,11 @@ struct NodeSeekApp: App {
                         if account.isLoggedIn { await account.refresh() }
                     }
                 }
-                .onChange(of: scenePhase) { _, phase in
+                .onChange(of: scenePhase) { previous, phase in
                     if phase == .active {
+                        // The web view's network process is rebuilt while suspended, so the first
+                        // request after coming back may need the reader's one extra try.
+                        if previous == .background { account.website.noteResume() }
                         Task {
                             await account.refresh()
                             if account.isLoggedIn { await account.inbox.refreshUnread() }
