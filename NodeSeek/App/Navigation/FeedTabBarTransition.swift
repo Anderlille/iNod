@@ -50,11 +50,7 @@ struct FeedTabBarTransition: UIViewControllerRepresentable {
                     tabs.setTabBarHidden(false, animated: animatesBar)
                 }
             } else if tabs.isTabBarHidden != hidesBar {
-                // Starting the bar's own animation while the navigation transition is still running
-                // leaves the coordinator waiting on an animation that never completes: the bar stays
-                // hidden and the screen freezes until the system gives up. The bar lands together
-                // with the transition instead.
-                tabs.setTabBarHidden(hidesBar, animated: animatesBar && transition.transitionDuration == 0)
+                tabs.setTabBarHidden(hidesBar, animated: animatesBar)
             }
         }
     }
