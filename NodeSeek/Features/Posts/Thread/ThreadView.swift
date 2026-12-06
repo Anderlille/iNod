@@ -31,6 +31,10 @@ struct ThreadView: View {
     @State private var commentPageErrors: [Int: String] = [:]
     @State private var error: (any Error)?
     @State private var isLoading = true
+    /// The zoom transition cannot be interrupted cleanly, so an early back tap waits for the push
+    /// to land instead of starting a pop the transition would stall on.
+    @State private var hasSettled = false
+    @State private var pendingBack = false
     @State private var showsVerification = false
     @State private var showsSignIn = false
     @State private var browserLink: BrowserLink?
@@ -231,7 +235,7 @@ struct ThreadView: View {
         .navigationBarBackButtonHidden(showsCollapsedBackButton)
         .toolbarVisibility(usesNavigationBar || showsCollapsedBackButton ? .visible : .hidden, for: .navigationBar)
         .macToolbar(.leading, items: presentation == .splitDetail ? [] : [
-            MacToolbarItem(id: "back", label: "返回", image: .inkBack, isNavigational: true) { dismiss() }
+            MacToolbarItem(id: "back", label: "返回", image: .inkBack, isNavigational: true) { goBack() }
         ])
         .macToolbar(.trailing, items: macToolbarItems)
         .hidesTabBarWhenPushed()
@@ -240,7 +244,7 @@ struct ThreadView: View {
                 GlassEffectContainer(spacing: 8) {
                     HStack(spacing: 8) {
                         if presentation == .zoom {
-                            ThreadBackButton { dismiss() }
+                            ThreadBackButton { goBack() }
                             .frame(width: 44, height: 44)
                             .glassEffect(.regular.interactive(), in: .circle)
                         }
@@ -314,6 +318,17 @@ struct ThreadView: View {
         }
         .task(id: reactionToPrepare?.commentID) {
             if let reactionToPrepare { await prepare(reactionToPrepare.reaction, commentID: reactionToPrepare.commentID) }
+        }
+        .onAppear {
+            guard !hasSettled else { return }
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(500))
+                hasSettled = true
+                if pendingBack {
+                    pendingBack = false
+                    dismiss()
+                }
+            }
         }
         .onDisappear {
             openingGallery?.cancel()
@@ -495,6 +510,11 @@ struct ThreadView: View {
             guard !Task.isCancelled, loadedKey == key, account.revision == revision, threadKind == kind else { return }
             gallery = result
         }
+    }
+
+    /// Pops once the push transition has landed; an earlier tap is remembered rather than dropped.
+    private func goBack() {
+        if hasSettled { dismiss() } else { pendingBack = true }
     }
 
     private func setDetail(_ value: PostDetail?) {

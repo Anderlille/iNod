@@ -53,10 +53,8 @@ struct ForumNavigationStack<Content: View>: View {
                     if keepsTabBarVisible {
                         ThreadView(post: post)
                     } else {
-                        // The zoom transition snapshots both ends. Popping before the thread has laid
-                        // out leaves it re-snapshotting, which froze the screen and held the tab bar
-                        // back. The default push has no snapshot to settle.
                         ThreadView(post: post, usesZoomTransition: true)
+                            .navigationTransition(.zoom(sourceID: post.id, in: postTransition))
                     }
                 }
                 .navigationDestination(for:AccountPost.self) { ThreadView(post:$0.summary,initialPage:$0.page,initialFloor:$0.floor) }
