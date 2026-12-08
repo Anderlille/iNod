@@ -10,6 +10,7 @@ struct AccountSettingsView: View {
     @AppStorage("feed.titleLines") private var titleLines = FeedTitleLines.three
     @AppStorage("showsBlockedContent") private var showsBlocked = false
     @State private var confirmsSignOut = false
+    @State private var showsSwitchAccount = false
     @State private var showsError = false
     @State private var error = ""
 
@@ -192,6 +193,17 @@ struct AccountSettingsView: View {
             }
 
             Section {
+                Button { showsSwitchAccount = true } label: {
+                    SettingsRowContent(
+                        title: "切换账号",
+                        subtitle: "使用其他账号登录，当前登录状态会被替换",
+                        symbol: .inkSignIn
+                    )
+                }
+                .buttonStyle(.seekRow)
+                .accessibilityIdentifier("settings-switch-account-button")
+                .settingsRowStyle()
+
                 Button(role: .destructive) {
                     confirmsSignOut = true
                 } label: {
@@ -219,6 +231,7 @@ struct AccountSettingsView: View {
         .navigationTitle("账号设置")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
+        .sheet(isPresented: $showsSwitchAccount) { SignInView() }
         .alert("退出登录？", isPresented: $confirmsSignOut) {
             Button("退出登录", role: .destructive) { Task { await signOut() } }
             Button("取消", role: .cancel) { }
