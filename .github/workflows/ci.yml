@@ -140,54 +140,5 @@ jobs:
             test "$IPHONE_RESULT" = success
           fi
 
-  ipad-ui-tests:
-    needs: design-checks
-    if: ${{ !cancelled() && (needs.design-checks.result != 'success' || needs.design-checks.outputs.skip-ui != 'true') }}
-    name: iPad UI tests
-    runs-on: xcode-27
-    timeout-minutes: 40
-    env:
-      DEVICE: iPad Pro 13-inch (M5)
-      RESULTS: NodeSeekUITests-iPad
-      TESTS: >-
-        -only-testing:NodeSeekUITests/AdaptiveLayoutTests
-        -only-testing:NodeSeekUITests/ThreadHistoryTests
-        -only-testing:NodeSeekUITests/AttendanceViewTests/testUncheckedAttendanceShowsActionsAndKeepsReadableColumn
-        -only-testing:NodeSeekUITests/ProgressViewTests/testUpgradingProgressShowsLevelQuotasAndKeepsReadableColumn
-        -only-testing:NodeSeekUITests/StardustHistoryViewTests/testStardustHistoryDisplaysBalanceRecordsAndNavigates
-    steps: *simulator-test-steps
-
-  mac-ui-tests:
-    needs: design-checks
-    if: ${{ !cancelled() && (needs.design-checks.result != 'success' || needs.design-checks.outputs.skip-ui != 'true') }}
-    name: Mac UI tests
-    runs-on: xcode-27
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Build and test the Mac Catalyst app
-        # On the hosted Mac runner, clicks and key presses that UI tests send never reach the Catalyst app's
-        # content, so the Mac runs only the checks that need no input. iPhone and iPad cover the rest.
-        run: |
-          xcodebuild -project NodeSeek.xcodeproj -scheme NodeSeek \
-            -destination 'platform=macOS,variant=Mac Catalyst' \
-            -parallel-testing-enabled NO \
-            -only-testing:NodeSeekUITests/AdaptiveLayoutTests/testAllTabsAreOnScreen \
-            -only-testing:NodeSeekUITests/AdaptiveLayoutTests/testFeedKeepsAReadableCentredColumn \
-            -only-testing:NodeSeekUITests/AdaptiveLayoutTests/testThreadCardsAndReplyBarShareOneColumn \
-            -only-testing:NodeSeekUITests/AdaptiveLayoutTests/testConversationBubblesAndComposerShareOneColumn \
-            -only-testing:NodeSeekUITests/AdaptiveLayoutTests/testMacNotificationsAndPrivateChatsHaveSeparatePages \
-            -only-testing:NodeSeekUITests/AdaptiveLayoutTests/testSidebarSelectionIsReadableInDarkMode \
-            -only-testing:NodeSeekUITests/AdaptiveLayoutTests/testSidebarTitlesAlignWithAnAccountAvatar \
-            -only-testing:NodeSeekUITests/AdaptiveLayoutTests/testMenuBarIncludesManualRefreshCommand \
-            -resultBundlePath "$RUNNER_TEMP/NodeSeekUITests-Mac.xcresult" \
-            CODE_SIGN_IDENTITY=- test
-      - name: Upload failed test results
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: NodeSeekUITests-Mac
-          path: ${{ runner.temp }}/NodeSeekUITests-Mac.xcresult
-          retention-days: 7
+  # The project builds for iPhone only, so the iPad and Mac Catalyst jobs that used to live here
+  # (and the required checks they reported) have been removed along with those build targets.

@@ -1,6 +1,6 @@
 # iNod 项目开发说明
 
-iNod 是非官方 NodeSeek 客户端，使用 SwiftUI，支持 iOS 26、iPadOS 26 和 macOS 26 及更新版本。Mac 版通过 Mac Catalyst 运行。用 Xcode 打开 `NodeSeek.xcodeproj`，选择 `NodeSeek` scheme。
+iNod 是非官方 NodeSeek 客户端，使用 SwiftUI，只构建 iPhone 版，最低 iOS 26。工程已关闭 Mac Catalyst 并把 `TARGETED_DEVICE_FAMILY` 设为 `1`：iPad 上以兼容模式运行，不要再新增只对 iPad 或 Mac 生效的界面分支。用 Xcode 打开 `NodeSeek.xcodeproj`，选择 `NodeSeek` scheme。
 
 ## 代码放在哪
 
@@ -11,7 +11,7 @@ iNod 是非官方 NodeSeek 客户端，使用 SwiftUI，支持 iOS 26、iPadOS 2
 ## 改功能时
 
 - 改官网请求或解析时，先看已有的 `SiteReader`、`SiteScripts` 和 `SiteDataStore`。沿用现有 WebKit 会话，确认改动后账号切换仍会清理旧账号的缓存。官网请求格式见 [docs/API.md](docs/API.md)。
-- 改界面时，复用 `DesignSystem`。列表、卡片和浮动栏用 `SeekLayout` 保持列宽和对齐。先在 iPhone 检查，涉及宽屏排版时再检查 iPad 或 Mac 窗口。 [界面设计检查](docs/DESIGN.md)
+- 改界面时，复用 `DesignSystem`。列表、卡片和浮动栏用 `SeekLayout` 保持列宽和对齐。改完在 iPhone 模拟器上检查，宽屏排版已不再构建。 [界面设计检查](docs/DESIGN.md)
 
 ## 怎么检查
 

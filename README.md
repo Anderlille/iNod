@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/hero-dark.png">
-    <img src="docs/readme/hero.png" alt="iNod：非官方 NodeSeek 客户端，支持 iPhone、iPad 和 Mac" width="100%">
+    <img src="docs/readme/hero.png" alt="iNod：非官方 NodeSeek 客户端，iPhone 原生界面" width="100%">
   </picture>
 </p>
 
@@ -9,10 +9,6 @@
   <a href="https://appdrop.app/d/uikx2q7ahi"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/btn-ios-dark.png">
     <img src="docs/readme/btn-ios-light.png" alt="通过 AppDrop 在 iPhone / iPad 安装" width="300">
-  </picture></a>
-  <a href="https://github.com/chentyke/iNod/releases"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/btn-mac-dark.png">
-    <img src="docs/readme/btn-mac-light.png" alt="从 GitHub Releases 下载 Mac 版 DMG" width="300">
   </picture></a>
 </p>
 
@@ -33,7 +29,7 @@
 
 <p align="center">
   <a href="https://github.com/chentyke/iNod/releases/latest"><img alt="最新版本" src="https://img.shields.io/github/v/release/chentyke/iNod?style=flat-square&label=%E7%89%88%E6%9C%AC&color=2b8a5c"></a>
-  <img alt="iOS / iPadOS / macOS 26+" src="https://img.shields.io/badge/iOS%20%C2%B7%20iPadOS%20%C2%B7%20macOS-26%2B-1d6b46?style=flat-square&logo=apple&logoColor=white">
+  <img alt="iOS 26+" src="https://img.shields.io/badge/iOS-26%2B-1d6b46?style=flat-square&logo=apple&logoColor=white">
   <img alt="Swift 6" src="https://img.shields.io/badge/Swift-6-f05138?style=flat-square&logo=swift&logoColor=white">
   <a href="LICENSE"><img alt="MIT 许可证" src="https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-MIT-5a625d?style=flat-square"></a>
 </p>
@@ -42,10 +38,10 @@
 
 **iNod** 是用 SwiftUI 写的非官方 NodeSeek 客户端。帖子、评论、私信和账号页面都是原生界面，直接读取官网页面和官网使用的 JSON 接口，没有第三方依赖。
 
-最低支持 iOS 26 / iPadOS 26；Mac 版通过 Mac Catalyst 运行，需要 macOS 26 或更新。
+这个仓库只构建 iPhone 版，最低 iOS 26。工程已把 `TARGETED_DEVICE_FAMILY` 设为 `1` 并关闭 Mac Catalyst，所以 iPad 会以兼容模式运行，也不再提供 Mac 版。
 
 > [!TIP]
-> iPhone / iPad 首次安装需要连接 AppDrop VPN，并用自己的 Apple 账号签名。Mac 版的历史版本也在 [Releases](https://github.com/chentyke/iNod/releases) 里。
+> iPhone / iPad 首次安装需要连接 AppDrop VPN，并用自己的 Apple 账号签名。
 
 <p align="center">
   <picture>
@@ -87,8 +83,8 @@
     </td>
     <td width="33%" valign="top">
       <img src="docs/readme/icon-devices.png" width="44" alt=""><br>
-      <b>iPad 与 Mac</b><br>
-      <sub>iPad 双栏阅读，Mac 内容居中，支持快捷键和深色模式。</sub>
+      <b>显示与辅助功能</b><br>
+      <sub>深色模式、系统字体大小和 VoiceOver。</sub>
     </td>
   </tr>
 </table>
@@ -124,10 +120,8 @@
 - 用户搜索、关注 / 粉丝列表、等级和每日进度、邀请管理与购买、抽奖工具、推荐阅读、管理记录及合作商家目录。
 - 网络检测：测速、延迟、公网地址与 IP 类型、NAT、邮件端口、常用网站、按运营商测速、回程线路和流媒体试播，检测中途可取消，失败的项目可单独重试。另有本机 CPU 与存储性能测试。
 
-#### iPad、Mac 与辅助功能
+#### 显示与辅助功能
 
-- iPad 社区首页左侧显示帖子列表，右侧阅读正文和回复，窗口变窄时切换为单栏。iPad 的侧边栏可以收起。
-- Mac 和其他宽屏页面的内容居中，最宽 760 点。实体键盘可用 <kbd>⌘N</kbd> 发帖、<kbd>⌘R</kbd> 回复。
 - 支持深色模式、系统字体大小与 VoiceOver。
 
 </details>
@@ -140,7 +134,7 @@
 
 ## <img src="docs/readme/icon-code.png" width="30" align="top" alt=""> 开发
 
-用 Xcode 26.2 或更新版本打开 `NodeSeek.xcodeproj`，选择 `NodeSeek` scheme 和 iPhone、iPad 模拟器或 **My Mac (Mac Catalyst)** 后运行。真机运行需要在 Signing & Capabilities 中选择自己的开发者团队。
+用 Xcode 26.2 或更新版本打开 `NodeSeek.xcodeproj`，选择 `NodeSeek` scheme 和 iPhone 模拟器后运行（工程只构建 iPhone 版，没有 iPad 和 Mac Catalyst 目标）。真机运行需要在 Signing & Capabilities 中选择自己的开发者团队。
 
 ```sh
 xcrun swift test                # Core 和 Client 的单元测试
