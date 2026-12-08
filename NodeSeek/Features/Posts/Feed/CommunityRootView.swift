@@ -153,6 +153,8 @@ struct CommunityRootView: View {
         ) {
             FeedView(scrollToTopRequest: scrollToTopRequest)
         }
+        // A canvas-coloured backstop behind the compact feed, so no system background can show through.
+        .background(Color.seekCanvas)
     }
 
     private func syncPresentationMode(isSplit: Bool) {

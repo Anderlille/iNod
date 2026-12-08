@@ -210,14 +210,8 @@ struct FeedView: View {
     private func closeSearch() {
         isSearchFocused = false
         withAnimation(searchAnimation) { isSearchExpanded = false }
-        // Let the keyboard finish going away before replacing the result list with the feed.
-        // Doing both at once briefly exposes the system table background at the bottom.
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(320))
-            guard !isSearchExpanded else { return }
-            query = ""
-            submittedQuery = ""
-        }
+        query = ""
+        submittedQuery = ""
     }
 
     private var googleURL: URL? {
@@ -332,6 +326,9 @@ struct FeedView: View {
             }
         }
         .seekCanvas(margins: .keepsGutter)
+        // Search lives in the top bar, so the list must not move when the keyboard comes and goes.
+        // Following the keyboard's safe area is what exposes the system background while it collapses.
+        .ignoresSafeArea(.keyboard)
         .contentMargins(.top, scrollToTopRequest == nil ? verticalMargin : 0, for: .scrollContent)
         .contentMargins(.bottom, verticalMargin, for: .scrollContent)
         .transformEnvironment(\.defaultMinListRowHeight) { height in
