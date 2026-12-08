@@ -176,10 +176,15 @@ public actor ForumImageLoader {
         let svg = String(decoding: data, as: UTF8.self)
         let html = """
         <!doctype html><html><head><meta charset="utf-8">
-        <style>html,body{margin:0;padding:0;background:transparent}svg{display:block;width:100%;height:auto}</style>
+        <style>html,body{margin:0;padding:0;background:transparent;overflow:visible}svg{display:block;max-width:none}</style>
         </head><body>\(svg)</body></html>
         """
-        let webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 320, height: 320))
+        // Measure at a generous width: forcing the SVG to the web view's width can reflow text inside a
+        // foreignObject and push it outside the drawing. The snapshot is then scaled to the image's own size.
+        let webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 1200, height: 1200))
+        webView.isOpaque = false
+        webView.backgroundColor = .clear
+        webView.scrollView.backgroundColor = .clear
         let waiter = SVGLoadWaiter()
         webView.navigationDelegate = waiter
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
