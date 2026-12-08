@@ -3,14 +3,16 @@ import SwiftUI
 /// The iPhone's pull to refresh with a fixed indicator.
 ///
 /// Pulling down at the top starts the refresh, but the list itself is frozen: no row follows the finger and no
-/// empty band opens. The green spinner stays at the same place above the first card, turning with the pull and
-/// spinning once the new content is loading.
+/// empty band opens. The green spinner stays in one place, turning with the pull and spinning once the new
+/// content is loading. The feed moves it below the pinned bar, at the top of the first post.
 struct PhonePullToRefresh: ViewModifier {
     let isRefreshing: Bool
     let isAtTop: Bool
     @Binding var isPulling: Bool
     @Binding var pullDistance: CGFloat
     let action: () async -> Void
+    /// Distance from the top of the list to the indicator; the feed moves it below the pinned bar.
+    var indicatorOffset: CGFloat = 8
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -32,12 +34,8 @@ struct PhonePullToRefresh: ViewModifier {
                 // Freeze the list while the gesture owns the pull, so no row is dragged down.
                 .scrollDisabled(isPulling)
                 .sensoryFeedback(trigger: isArmed) { wasArmed, armed in
-                    // A light tap the moment the pull is long enough, so the reader knows to let go.
+                    // One tap only, at the moment the pull becomes long enough to refresh.
                     armed && !wasArmed ? .impact(weight: .light, intensity: 0.7) : nil
-                }
-                .sensoryFeedback(trigger: isRefreshing) { wasRefreshing, refreshing in
-                    // The heavier tap lands when the refresh actually starts.
-                    refreshing && !wasRefreshing ? .impact(weight: .medium, intensity: 0.8) : nil
                 }
                 .simultaneousGesture(
                     DragGesture(minimumDistance: 8)
@@ -68,7 +66,7 @@ struct PhonePullToRefresh: ViewModifier {
                     // The knob is pinned here; only its angle and opacity change during the pull.
                     if isRefreshing || (isPulling && pullDistance > 16) {
                         SeekRefreshBadge(progress: isRefreshing ? 1 : pullProgress, isRefreshing: isRefreshing)
-                            .padding(.top, 8)
+                            .padding(.top, indicatorOffset)
                             .accessibilityHidden(true)
                             .transition(.opacity)
                     }

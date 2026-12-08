@@ -350,7 +350,8 @@ struct FeedView: View {
             isAtTop = atTop
         }
         .modifier(PhonePullToRefresh(isRefreshing: isPullRefreshing, isAtTop: isAtTop,
-                                     isPulling: $isPulling, pullDistance: $pullDistance) {
+                                     isPulling: $isPulling, pullDistance: $pullDistance,
+                                     indicatorOffset: pinnedPosts.isEmpty ? 8 : 40) {
             await refreshFromMenu()
         })
         .gesture(TapGesture().onEnded { foldSearchIfEmpty() },
