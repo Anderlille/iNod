@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nosbook · 应用图标预览</title>
+<style>
+  :root { --bg:#0b0b0c; --panel:#141416; --line:rgba(255,255,255,.12); --text:#f2f2f7; --muted:rgba(235,235,245,.55); }
+  * { box-sizing: border-box; }
+  body {
+    margin:0; padding:30px 26px 44px; background:var(--bg); color:var(--text);
+    font:14px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; }
+  h1 { font-size: 19px; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: 12.5px; margin-bottom: 26px; }
+  h2 { font-size: 12.5px; color: var(--muted); font-weight: 600; margin: 26px 0 12px; }
+
+  .icon {
+    display:block; background:#000; border-radius:22.5%;
+    box-shadow: 0 0 0 1px rgba(255,255,255,.06), 0 10px 26px rgba(0,0,0,.45);
+  }
+  .row { display:flex; gap:26px; align-items:flex-end; flex-wrap:wrap; }
+  .sizes .icon:nth-child(1) { width:180px; height:180px; }
+  .sizes .icon:nth-child(2) { width:120px; height:120px; }
+  .sizes .icon:nth-child(3) { width:80px; height:80px; }
+  .sizes .icon:nth-child(4) { width:56px; height:56px; }
+  .grid { display:grid; grid-template-columns:repeat(4, 56px); gap:16px; }
+  .ghost { width:56px; height:56px; border-radius:22.5%; background:var(--panel);
+    border:1px solid var(--line); }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:18px; padding:18px; }
+  .label { font-size:11px; color:var(--muted); margin-top:8px; text-align:center; }
+  .detail { display:flex; gap:28px; align-items:center; flex-wrap:wrap; }
+  .bigN { width:200px; height:200px; background:#000; border-radius:22.5%;
+    box-shadow:0 0 0 1px rgba(255,255,255,.06); display:grid; place-items:center; }
+  .notes { font-size:12.5px; color:var(--muted); line-height:1.8; flex:1 1 260px; }
+  .lightstrip { background:#f2f2f7; border-radius:18px; padding:18px; }
+  .lightstrip .ghost { background:#fff; border-color:rgba(0,0,0,.08); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Nosbook 应用图标</h1>
+  <div class="sub">黑底 + 白色切角 N：竖画粗、接头 45° 斜切（bevel），没有渐变和阴影，缩小到 56pt 仍然清晰</div>
+
+  <h2>主屏尺寸（180 / 120 / 80 / 56 pt）</h2>
+  <div class="panel">
+    <div class="row sizes">
+      <div style="text-align:center">
+        <svg class="icon" viewBox="0 0 1024 1024"><path d="M300 776 V248 L724 776 V248" fill="none" stroke="#fff" stroke-width="132" stroke-linecap="butt" stroke-linejoin="bevel"/></svg>
+        <div class="label">180pt</div>
+      </div>
+      <div style="text-align:center">
+        <svg class="icon" viewBox="0 0 1024 1024"><path d="M300 776 V248 L724 776 V248" fill="none" stroke="#fff" stroke-width="132" stroke-linecap="butt" stroke-linejoin="bevel"/></svg>
+        <div class="label">120pt</div>
+      </div>
+      <div style="text-align:center">
+        <svg class="icon" viewBox="0 0 1024 1024"><path d="M300 776 V248 L724 776 V248" fill="none" stroke="#fff" stroke-width="132" stroke-linecap="butt" stroke-linejoin="bevel"/></svg>
+        <div class="label">80pt</div>
+      </div>
+      <div style="text-align:center">
+        <svg class="icon" viewBox="0 0 1024 1024"><path d="M300 776 V248 L724 776 V248" fill="none" stroke="#fff" stroke-width="132" stroke-linecap="butt" stroke-linejoin="bevel"/></svg>
+        <div class="label">56pt</div>
+      </div>
+    </div>
+  </div>
+
+  <h2>放在主屏里（深色 / 浅色）</h2>
+  <div class="panel" style="margin-bottom:14px">
+    <div class="grid">
+      <svg class="icon" viewBox="0 0 1024 1024"><path d="M300 776 V248 L724 776 V248" fill="none" stroke="#fff" stroke-width="132" stroke-linecap="butt" stroke-linejoin="bevel"/></svg>
+      <div class="ghost"></div><div class="ghost"></div><div class="ghost"></div>
+      <div class="ghost"></div><div class="ghost"></div><div class="ghost"></div><div class="ghost"></div>
+    </div>
+  </div>
+  <div class="lightstrip">
+    <div class="grid">
+      <svg class="icon" viewBox="0 0 1024 1024"><path d="M300 776 V248 L724 776 V248" fill="none" stroke="#fff" stroke-width="132" stroke-linecap="butt" stroke-linejoin="bevel"/></svg>
+      <div class="ghost"></div><div class="ghost"></div><div class="ghost"></div>
+    </div>
+  </div>
+
+  <h2>细节</h2>
+  <div class="panel">
+    <div class="detail">
+      <div class="bigN">
+        <svg width="100%" height="100%" viewBox="0 0 1024 1024"><path d="M300 776 V248 L724 776 V248" fill="none" stroke="#fff" stroke-width="132" stroke-linecap="butt" stroke-linejoin="bevel"/></svg>
+      </div>
+      <div class="notes">
+        · 竖画宽 132（相对 1024 画布约 13%），斜画用 <code>stroke-linejoin: bevel</code> 把接头切成 45°，形成硬朗的折角<br>
+        · 顶部和底部是平切，整枚标记 560 宽、528 高，视觉居中<br>
+        · 背景纯黑，深色模式下略亮一点（0.02 灰），避免和 OLED 纯黑糊在一起<br>
+        · 关掉 Icon Composer 原来的玻璃层、投影和透明度，保证小尺寸下不糊
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

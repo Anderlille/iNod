@@ -32,12 +32,12 @@ jobs:
         run: |
           xcodebuild -project NodeSeek.xcodeproj -scheme NodeSeek \
             -configuration Release -destination 'generic/platform=iOS' \
-            -archivePath "$RUNNER_TEMP/iNod.xcarchive" \
+            -archivePath "$RUNNER_TEMP/Nosbook.xcarchive" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO archive
       - name: Package and verify unsigned IPA
         id: package
         run: |
-          app="$RUNNER_TEMP/iNod.xcarchive/Products/Applications/NodeSeek.app"
+          app="$RUNNER_TEMP/Nosbook.xcarchive/Products/Applications/Nosbook.app"
           version=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Info.plist")
           if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::Expected a three-part App version, got: $version"
@@ -48,9 +48,9 @@ jobs:
             exit 1
           fi
           tag="v$version"
-          package="iNod-$tag-unsigned.ipa"
+          package="Nosbook-$tag-unsigned.ipa"
           mkdir -p "$RUNNER_TEMP/ipa/Payload" "$RUNNER_TEMP/release"
-          ditto --noqtn --norsrc "$app" "$RUNNER_TEMP/ipa/Payload/NodeSeek.app"
+          ditto --noqtn --norsrc "$app" "$RUNNER_TEMP/ipa/Payload/Nosbook.app"
           cd "$RUNNER_TEMP/release"
           ditto -c -k --norsrc --keepParent "$RUNNER_TEMP/ipa/Payload" "$package"
           unzip -tq "$package"
@@ -86,7 +86,7 @@ jobs:
           assets=("$PACKAGE" "$PACKAGE.sha256")
           gh release create "$TAG" "${assets[@]}" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft \
-            --title "iNod $TAG" --generate-notes --notes-file - <<'NOTES'
+            --title "Nosbook $TAG" --generate-notes --notes-file - <<'NOTES'
           ## 安装
 
           - **iPhone**：下载 `.ipa`。它没有签名，安装前需要自行签名。

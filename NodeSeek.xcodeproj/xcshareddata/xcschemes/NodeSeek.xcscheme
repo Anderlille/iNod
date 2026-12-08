@@ -15,7 +15,7 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "A00000000000000000000002"
-               BuildableName = "NodeSeek.app"
+               BuildableName = "Nosbook.app"
                BlueprintName = "NodeSeek"
                ReferencedContainer = "container:NodeSeek.xcodeproj">
             </BuildableReference>
@@ -55,7 +55,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "A00000000000000000000002"
-            BuildableName = "NodeSeek.app"
+            BuildableName = "Nosbook.app"
             BlueprintName = "NodeSeek"
             ReferencedContainer = "container:NodeSeek.xcodeproj">
          </BuildableReference>
@@ -72,7 +72,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "A00000000000000000000002"
-            BuildableName = "NodeSeek.app"
+            BuildableName = "Nosbook.app"
             BlueprintName = "NodeSeek"
             ReferencedContainer = "container:NodeSeek.xcodeproj">
          </BuildableReference>

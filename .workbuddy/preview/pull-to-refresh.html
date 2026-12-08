@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>iNod · 置顶条 / 下拉空框 / 绿色菊花</title>
+<style>
+  :root {
+    --canvas:#000; --card:#1c1c1e; --tray:#2c2c2e; --ink:#fff;
+    --secondary:rgba(235,235,245,.6); --hairline:rgba(255,255,255,.14);
+    --green:#3fa76c; --page:#0b0b0c; --text:#f2f2f7; --muted:rgba(235,235,245,.55); --frame:#111113;
+  }
+  html[data-theme="light"] {
+    --canvas:#f2f2f7; --card:#fff; --tray:#eeeef2; --ink:#1c1c1e;
+    --secondary:rgba(60,60,67,.6); --hairline:rgba(0,0,0,.10);
+    --green:#2b8a5c; --page:#eceef1; --text:#1c1c1e; --muted:rgba(60,60,67,.55); --frame:#fff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin:0; padding:26px 24px 44px; background:var(--page); color:var(--text);
+    font:14px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap { max-width: 940px; margin: 0 auto; }
+  h1 { font-size:20px; margin:0 0 4px; letter-spacing:-.2px; }
+  .sub { color:var(--muted); font-size:12.5px; margin-bottom:24px; }
+  h2 { font-size:13px; font-weight:600; color:var(--muted); margin:28px 0 10px; }
+  .panel { background:var(--frame); border:1px solid var(--hairline); border-radius:18px; padding:18px; }
+  .row { display:flex; gap:22px; flex-wrap:wrap; align-items:flex-start; }
+  .caption { font-size:11.5px; color:var(--muted); margin-top:10px; }
+  code { font:11.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace; background:var(--tray);
+    padding:1px 5px; border-radius:5px; }
+  .toggle { position:fixed; right:18px; top:18px; font-size:12px; padding:6px 12px; border-radius:999px;
+    border:1px solid var(--hairline); background:var(--frame); color:var(--text); cursor:pointer; }
+
+  /* ---------- 1. 置顶条 ---------- */
+  .bars { display:flex; gap:26px; flex-wrap:wrap; }
+  .barcol { flex:0 0 auto; width:320px; }
+  .bar {
+    display:flex; align-items:center; background:var(--card); border-radius:22px;
+    color:var(--secondary); width:100%; padding:0 19px;
+  }
+  .bar.old { height:48px; font-size:20.8px; gap:13px; }   /* 30pt / 13pt @1.6 */
+  .bar.new { height:32px; font-size:19.2px; gap:12px; }   /* 20pt / 12pt @1.6 */
+  .pin { flex:none; }
+  .pin svg { display:block; }
+  .dots { display:flex; gap:8px; align-items:center; margin-left:auto; }
+  .dot { width:8px; height:8px; border-radius:4px; background:var(--secondary); opacity:.45; }
+  .dot.on { width:25.6px; background:var(--ink); opacity:1; }
+  .chev { flex:none; margin-left:3px; }
+  .tag { font-size:10.5px; padding:1px 7px; border-radius:6px; background:var(--tray);
+    color:var(--secondary); margin-left:6px; }
+
+  /* ---------- 2. 下拉 ---------- */
+  .stage { display:flex; gap:24px; flex-wrap:wrap; }
+  .phone {
+    position:relative; width:320px; height:470px; background:var(--canvas); border-radius:26px;
+    overflow:hidden; touch-action:none; cursor:grab; user-select:none;
+    box-shadow:0 0 0 1px var(--hairline);
+  }
+  .phone:active { cursor:grabbing; }
+  .gapmark { position:absolute; top:0; left:0; right:0; height:0; pointer-events:none;
+    border-bottom:1px dashed var(--hairline); }
+  .gapmark span { position:absolute; left:8px; top:4px; font-size:11px; color:var(--muted); }
+  .content { position:absolute; top:0; left:0; right:0; will-change:transform; }
+  .content .pad { padding:0 13px; }
+  .badge { position:absolute; left:50%; width:35.2px; height:35.2px; top:0;
+    transform:translateX(-50%); opacity:0; transition:opacity .18s ease;
+    display:grid; place-items:center; }
+  .badge svg { display:block; }
+  .cardrow { display:flex; gap:13px; padding:14px 13px; }
+  .avatar { width:45px; height:45px; border-radius:50%; background:var(--tray); flex:none; }
+  .lines { flex:1; }
+  .line { height:11px; border-radius:6px; background:var(--tray); margin-bottom:9px; }
+  .line.w1 { width:84%; } .line.w2 { width:52%; } .line.w3 { width:68%; }
+  .hint { position:absolute; left:0; right:0; bottom:14px; text-align:center;
+    font-size:11.5px; color:var(--muted); pointer-events:none; }
+  .specs { flex:1 1 240px; display:grid; grid-template-columns:auto 1fr; gap:6px 14px;
+    font-size:12px; color:var(--secondary); align-content:start; }
+  .specs b { color:var(--text); font-weight:600; font-variant-numeric:tabular-nums; }
+  .controls { margin-top:16px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  input[type=range] { -webkit-appearance:none; width:230px; height:3px; border-radius:2px;
+    background:var(--tray); outline:none; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:15px; height:15px;
+    border-radius:50%; background:var(--ink); }
+  .haptic { display:flex; gap:9px; align-items:center; font-size:12px; color:var(--secondary); margin-top:12px; }
+  .pulse { width:8px; height:8px; border-radius:50%; background:var(--green); flex:none; }
+
+  /* ---------- 3. 尺寸 ---------- */
+  .sizes { display:flex; gap:34px; align-items:flex-end; }
+  .size { text-align:center; display:flex; flex-direction:column; align-items:center; }
+  #big22, #big28 { display:grid; place-items:center; height:56px; }
+  .size .name { font-size:11px; color:var(--muted); margin-top:9px; line-height:1.45; }
+  .sysspinner { width:16px; height:16px; border-radius:50%; border:2px solid var(--secondary);
+    border-top-color:transparent; opacity:.8; }
+  @keyframes turn { to { transform:rotate(360deg); } }
+</style>
+</head>
+<body>
+<button class="toggle" id="themeBtn">切换到浅色</button>
+<div class="wrap">
+  <h1>置顶条 · 下拉空框 · 绿色菊花</h1>
+  <div class="sub">按 iPhone 点值 1.6 倍绘制 · 语义色近似 · 可拖动下方面板体验下拉过程</div>
+
+  <h2>1 · 置顶条：高度 30 → 20pt，文字 13 → 12pt（绿色图钉尺寸与颜色都不动）</h2>
+  <div class="panel">
+    <div class="bars">
+      <div class="barcol">
+        <div class="bar old">
+          <span class="pin"><svg width="17.6" height="17.6" viewBox="0 0 12 12" fill="none" stroke="var(--green)" stroke-width="1.6" stroke-linecap="round"><path d="M6 10.5V6.2M6 6.2C6 3.9 4.6 2.6 3 2.2c-.4 1.7.6 3.9 3 4M6 6.2c0-2.3 1.4-3.6 3-4 .4 1.7-.6 3.9-3 4"/></svg></span>
+          置顶 3 条
+          <span class="dots"><i class="dot on"></i><i class="dot"></i><i class="dot"></i></span>
+          <span class="chev"><svg width="12.8" height="8" viewBox="0 0 8 5"><path d="M0.5 0.8 L4 4.2 L7.5 0.8" fill="none" stroke="var(--secondary)" stroke-width="1.4" stroke-linecap="round"/></svg></span>
+        </div>
+        <div class="caption">改前 · 30pt 高 / 字体 <code>.footnote</code></div>
+      </div>
+      <div class="barcol">
+        <div class="bar new">
+          <span class="pin"><svg width="17.6" height="17.6" viewBox="0 0 12 12" fill="none" stroke="var(--green)" stroke-width="1.6" stroke-linecap="round"><path d="M6 10.5V6.2M6 6.2C6 3.9 4.6 2.6 3 2.2c-.4 1.7.6 3.9 3 4M6 6.2c0-2.3 1.4-3.6 3-4 .4 1.7-.6 3.9-3 4"/></svg></span>
+          置顶 3 条
+          <span class="dots"><i class="dot on"></i><i class="dot"></i><i class="dot"></i></span>
+          <span class="chev"><svg width="12.8" height="8" viewBox="0 0 8 5"><path d="M0.5 0.8 L4 4.2 L7.5 0.8" fill="none" stroke="var(--secondary)" stroke-width="1.4" stroke-linecap="round"/></svg></span>
+        </div>
+        <div class="caption"><b style="color:var(--green)">改后 · 20pt 高 / 字体 <code>.caption</code></b></div>
+      </div>
+    </div>
+  </div>
+
+  <h2>2 · 下拉：菊花待在空框正中间，跟着空框一起往下走</h2>
+  <div class="panel">
+    <div class="stage">
+      <div class="phone" id="phone">
+        <div class="gapmark" id="gapmark"><span id="gaptext"></span></div>
+        <div class="content" id="content">
+          <div class="pad">
+            <div class="bar new" style="margin-top:12px">
+              <span class="pin"><svg width="16" height="16" viewBox="0 0 12 12" fill="none" stroke="var(--green)" stroke-width="1.6" stroke-linecap="round"><path d="M6 10.5V6.2M6 6.2C6 3.9 4.6 2.6 3 2.2c-.4 1.7.6 3.9 3 4M6 6.2c0-2.3 1.4-3.6 3-4 .4 1.7-.6 3.9-3 4"/></svg></span>
+              置顶 3 条
+              <span class="dots"><i class="dot on"></i><i class="dot"></i><i class="dot"></i></span>
+              <span class="chev"><svg width="12.8" height="8" viewBox="0 0 8 5"><path d="M0.5 0.8 L4 4.2 L7.5 0.8" fill="none" stroke="var(--secondary)" stroke-width="1.4" stroke-linecap="round"/></svg></span>
+            </div>
+          </div>
+          <div class="pad"><div class="cardrow" style="display:block; background:var(--card); border-radius:22px; margin-top:13px">
+            <div style="display:flex; gap:13px">
+              <div class="avatar"></div>
+              <div class="lines"><div class="line w1"></div><div class="line w2"></div></div>
+            </div>
+          </div></div>
+          <div class="pad"><div style="background:var(--card); border-radius:22px; margin-top:13px; padding:19px">
+            <div class="line w3" style="margin-bottom:11px"></div><div class="line w1" style="margin-bottom:0"></div>
+          </div></div>
+          <div class="pad"><div style="background:var(--card); border-radius:22px; margin-top:13px; padding:19px">
+            <div class="line w1"></div><div class="line w2" style="margin-bottom:0"></div>
+          </div></div>
+        </div>
+        <div class="badge" id="badge"></div>
+        <div class="hint">在屏幕里向下拖</div>
+      </div>
+
+      <div style="flex:1 1 260px; min-width:250px">
+        <div class="specs">
+          <span>下拉距离</span><b><span id="vPull">0</span> pt</b>
+          <span>空框高度</span><b><span id="vGap">0</span> pt</b>
+          <span>菊花偏移</span><b><span id="vOffset">0</span> pt</b>
+          <span>菊花转角</span><b><span id="vAngle">0</span>°</b>
+          <span>状态</span><b id="vState">静止</b>
+        </div>
+        <div class="controls">
+          <input type="range" id="pull" min="0" max="118" value="0">
+          <span class="caption" style="margin:0">也可拖滑杆</span>
+        </div>
+        <div class="haptic"><span class="pulse"></span>越过 72pt：轻震；松手开始刷新：重震</div>
+        <div class="caption">
+          位置 = <code>(空框 − 22) / 2</code>，所以不管拉多深，菊花都在空框正中；松手刷新后列表回到顶部，
+          菊花落在距顶 8pt 处转圈。
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <h2>3 · 菊花尺寸：28 → 22pt（绿色十二辐，透明度 0.18 → 1 的尾迹）</h2>
+  <div class="panel">
+    <div class="sizes">
+      <div class="size">
+        <div class="sysspinner" style="animation:turn .9s linear infinite"></div>
+        <div class="name">改前系统灰菊<br>16pt</div>
+      </div>
+      <div class="size">
+        <div id="big28"></div>
+        <div class="name">上一版圆环<br>28pt</div>
+      </div>
+      <div class="size">
+        <div id="big22"></div>
+        <div class="name"><b style="color:var(--green)">现在<br>22pt</b></div>
+      </div>
+    </div>
+    <div class="caption">22pt 是相对上一版缩小 6pt；辐条 1.5×4、离中心 5.2，圆盘 22 内在视觉上留 3.8 的空隙。</div>
+  </div>
+</div>
+
+<script>
+  const S = 1.6;                  // 1pt = 1.6px
+  const TRIGGER = 72, TURN = 300, DIAMETER = 22, REST = 8;
+  const RUBBER = 0.62;            // 空框比手指位移略小，模拟系统回弹阻尼
+
+  // ---- 菊花 SVG ----
+  function spinnerSvg(px) {
+    let spokes = '';
+    for (let i = 0; i < 12; i++) {
+      const op = (0.18 + 0.82 * i / 11).toFixed(3);
+      spokes += `<rect x="10.25" y="3.8" width="1.5" height="4" rx="0.75" fill="var(--green)"
+        opacity="${op}" transform="rotate(${i * 30} 11 11)"/>`;
+    }
+    return `<svg width="${px}" height="${px}" viewBox="0 0 22 22">
+      <circle cx="11" cy="11" r="10.75" fill="var(--card)" stroke="var(--hairline)" stroke-width="0.5"/>
+      <g class="spokes" transform="rotate(0 11 11)">${spokes}</g></svg>`;
+  }
+  function setAngle(el, deg) {
+    const g = el.querySelector('.spokes');
+    if (g) g.setAttribute('transform', `rotate(${deg} 11 11)`);
+  }
+
+  // ---- 大图三连 ----
+  document.getElementById('big28').innerHTML = spinnerSvg(56);
+  document.getElementById('big22').innerHTML = spinnerSvg(44);
+  setAngle(document.getElementById('big22'), 40);
+
+  // ---- 交互 ----
+  const phone = document.getElementById('phone');
+  const content = document.getElementById('content');
+  const badge = document.getElementById('badge');
+  const gapmark = document.getElementById('gapmark');
+  const gaptext = document.getElementById('gaptext');
+  const slider = document.getElementById('pull');
+  const out = {
+    pull: document.getElementById('vPull'), gap: document.getElementById('vGap'),
+    offset: document.getElementById('vOffset'), angle: document.getElementById('vAngle'),
+    state: document.getElementById('vState'),
+  };
+  badge.innerHTML = spinnerSvg(DIAMETER * S);
+
+  let pull = 0, refreshing = false, spinAngle = 0, spinStart = 0, raf = 0;
+
+  function render() {
+    const gap = Math.min(pull * RUBBER, 76);
+    const progress = Math.min(pull / TRIGGER, 1);
+    const angle = progress * TURN;
+    const offset = pull > 0 ? Math.max((gap - DIAMETER) / 2, 4) : REST;
+    const shown = refreshing ? Math.max(gap, 0) : gap;
+
+    content.style.transform = `translateY(${shown * S}px)`;
+    gapmark.style.height = (shown * S) + 'px';
+    gaptext.textContent = shown > 1 ? `空框 ${Math.round(shown)} pt` : '';
+    badge.style.top = (refreshing ? REST : offset) * S + 'px';
+    badge.style.opacity = (refreshing || pull >= 8) ? 1 : 0;
+    badge.style.transform = `translateX(-50%) scale(${angle >= TURN ? 1.06 : 1})`;
+    if (!refreshing) setAngle(badge, angle);
+
+    out.pull.textContent = Math.round(pull);
+    out.gap.textContent = Math.round(shown);
+    out.offset.textContent = Math.round(refreshing ? REST : offset);
+    out.angle.textContent = Math.round(refreshing ? spinAngle : angle);
+    out.state.textContent = refreshing ? '刷新中（转圈）'
+      : angle >= TURN ? '到位，松手刷新'
+      : pull >= 8 ? '下拉中（菊花跟着转）' : '静止';
+  }
+
+  function animateSpin(now) {
+    if (!refreshing) return;
+    if (!spinStart) spinStart = now;
+    spinAngle = ((now - spinStart) / 900 * 360) % 360;
+    setAngle(badge, spinAngle);
+    render();
+    raf = requestAnimationFrame(animateSpin);
+  }
+
+  function release() {
+    if (pull >= TRIGGER && !refreshing) {
+      refreshing = true; spinStart = 0;
+      pull = 0; slider.value = 0;
+      render();
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(animateSpin);
+      setTimeout(() => {           // 模拟加载完成
+        refreshing = false; spinAngle = 0; pull = 0;
+        cancelAnimationFrame(raf);
+        render();
+      }, 1600);
+    } else {
+      pull = 0; slider.value = 0;
+      render();
+    }
+  }
+
+  // 拖动
+  let dragging = false, startY = 0;
+  phone.addEventListener('pointerdown', (e) => {
+    if (refreshing) return;
+    dragging = true; startY = e.clientY; phone.setPointerCapture(e.pointerId);
+  });
+  phone.addEventListener('pointermove', (e) => {
+    if (!dragging || refreshing) return;
+    pull = Math.min(Math.max((e.clientY - startY) / S, 0), 118);
+    slider.value = pull;
+    render();
+  });
+  phone.addEventListener('pointerup', () => { if (dragging) { dragging = false; release(); } });
+  phone.addEventListener('pointercancel', () => { if (dragging) { dragging = false; release(); } });
+
+  slider.addEventListener('input', () => {
+    if (refreshing) return;
+    pull = Number(slider.value);
+    render();
+  });
+  slider.addEventListener('change', () => { if (!refreshing) release(); });
+
+  render();
+
+  const btn = document.getElementById('themeBtn');
+  btn.addEventListener('click', () => {
+    const root = document.documentElement;
+    const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    root.dataset.theme = next;
+    btn.textContent = next === 'dark' ? '切换到浅色' : '切换到深色';
+    badge.innerHTML = spinnerSvg(DIAMETER * S);
+    document.getElementById('big22').innerHTML = spinnerSvg(44);
+    document.getElementById('big28').innerHTML = spinnerSvg(56);
+    setAngle(document.getElementById('big22'), 40);
+    render();
+  });
+</script>
+</body>
+</html>

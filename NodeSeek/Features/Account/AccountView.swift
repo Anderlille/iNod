@@ -138,7 +138,7 @@ private struct AccountAboutRow: View {
         HStack(spacing: 12) {
             SeekIconTile(symbol: .inkAbout)
             VStack(alignment: .leading, spacing: 2) {
-                Text("iNod").foregroundStyle(Color.seekInk)
+                Text("Nosbook").foregroundStyle(Color.seekInk)
                 Text("非官方 NodeSeek 客户端").font(.footnote).foregroundStyle(.secondary)
             }
             Spacer(minLength: 8)

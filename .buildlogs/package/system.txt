@@ -1,0 +1,9 @@
+2026-12-08T06:41:43.8090000Z Evaluating package.if
+2026-12-08T06:41:43.8090000Z Evaluating: (success() && ((github.ref == 'refs/heads/main')))
+2026-12-08T06:41:43.8090000Z Expanded: (true && ('refs/heads/main' == 'refs/heads/main'))
+2026-12-08T06:41:43.8090000Z Result: true
+2026-12-08T06:41:44.0620000Z Job is about to start running on the hosted runner: GitHub Actions 1000000164
+2026-12-08T06:41:44.0620000Z Job is waiting for a hosted runner to come online.
+2026-12-08T06:41:44.0550000Z Requested labels: xcode-27
+2026-12-08T06:41:44.0550000Z Job defined at: Anderlille/iNod/.github/workflows/release.yml@refs/heads/main
+2026-12-08T06:41:44.0550000Z Waiting for a runner to pick up this job...
