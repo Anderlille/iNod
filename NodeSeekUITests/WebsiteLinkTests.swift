@@ -1,7 +1,9 @@
 import Network
 import XCTest
 
-/// "在官网查看" and the other website rows open the reader's browser, not a page inside the app.
+/// "在官网查看" and the other website rows open the app's Safari view instead of a native forum page.
+/// The app ships with a debug hook that forwards the URL to a local server, so the test can check which page the
+/// row would open without waiting for Safari's remote view to load.
 @MainActor
 final class WebsiteLinkTests: XCTestCase {
     private let browser: XCUIApplication = {
