@@ -130,26 +130,22 @@ struct CommentActionBar: View {
     private var openDock: some View {
         // Items reveal from the trailing edge, where the folded dots were, toward the leading edge.
         HStack(spacing: 0) {
-            // The open dock can stay open over the reply's text, so it carries its own way out.
-            Button { setExpanded(false) } label: { CommentToolButtonLabel(symbol: .inkClose) }
-                .accessibilityLabel("收起操作")
-                .modifier(DockItemReveal(isShown: revealsItems, order: 5))
             reactionButton(.upvote, symbol: comment.upvoted == true ? .inkUpvoted : .inkUpvote,
                            count: comment.upvoteCount, tint: .seekGreen, isSelected: comment.upvoted == true)
                 .accessibilityLabel("\(comment.upvoteCount) 个赞，\(comment.upvoted == true ? "已点赞" : "点赞")")
-                .modifier(DockItemReveal(isShown: revealsItems, order: 4))
+                .modifier(DockItemReveal(isShown: revealsItems, order: 6))
             reactionButton(.like, symbol: .inkGiveDrumstick, count: comment.likeCount, tint: .orange, isSelected: comment.liked == true)
                 .accessibilityLabel("\(comment.likeCount) 个鸡腿，\(comment.liked == true ? "已投喂" : "投喂鸡腿")")
-                .modifier(DockItemReveal(isShown: revealsItems, order: 3))
+                .modifier(DockItemReveal(isShown: revealsItems, order: 5))
             reactionButton(.dislike, symbol: comment.disliked == true ? .inkDisliked : .inkDislike,
                            count: comment.dislikeCount, tint: .red, isSelected: comment.disliked == true)
                 .accessibilityLabel(comment.dislikeCount.map { "反对，\($0) 次" } ?? "反对")
-                .modifier(DockItemReveal(isShown: revealsItems, order: 2))
+                .modifier(DockItemReveal(isShown: revealsItems, order: 4))
             Divider().frame(height: 20).padding(.horizontal, 2)
-                .modifier(DockItemReveal(isShown: revealsItems, order: 2))
+                .modifier(DockItemReveal(isShown: revealsItems, order: 3))
             Button { setExpanded(false); onReply(false) } label: { CommentToolButtonLabel(symbol: .inkReply) }
                 .accessibilityLabel("回复")
-                .modifier(DockItemReveal(isShown: revealsItems, order: 1))
+                .modifier(DockItemReveal(isShown: revealsItems, order: 2))
             Group {
                 // With nothing beyond a quote, the quote sits beside reply; otherwise it joins the rest under ⋯.
                 if canEdit || canPin {
@@ -160,6 +156,19 @@ struct CommentActionBar: View {
                         .accessibilityLabel("引用回复")
                 }
             }
+            .modifier(DockItemReveal(isShown: revealsItems, order: 1))
+            // The open dock can stay open over the reply's text, so it ends with its own way out, ringed so the
+            // circle reads as a way out rather than one more action.
+            Button { setExpanded(false) } label: {
+                CommentToolButtonLabel(symbol: .inkClose)
+                    .overlay {
+                        Circle()
+                            .strokeBorder(Color.seekButtonIcon.opacity(0.22), lineWidth: 1)
+                            .frame(width: 26, height: 26)
+                            .allowsHitTesting(false)
+                    }
+            }
+            .accessibilityLabel("收起操作")
             .modifier(DockItemReveal(isShown: revealsItems, order: 0))
         }
         .buttonStyle(.seekRow)
