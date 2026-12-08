@@ -16,7 +16,8 @@ struct PinnedPostCapsule: View {
                     .foregroundStyle(Color.seekGreen)
                     .accessibilityHidden(true)
                 Text("置顶 \(count) 条")
-                    .font(.footnote)
+                    // A step down from `.footnote`, so the label still fits the thinner bar.
+                    .font(.caption)
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 0)
                 if isExpanded, count > 1 {

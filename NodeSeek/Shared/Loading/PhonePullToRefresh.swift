@@ -3,8 +3,8 @@ import SwiftUI
 /// The iPhone's pull to refresh.
 ///
 /// The system refresh control pushes the whole list down and leaves a tall empty band above it. Here the list
-/// scrolls the way it always does, and a small ring above the first card fills with the pull, turns green when the
-/// pull is long enough, then spins while the list loads. Long enough to refresh also gives a light tap, and the
+/// scrolls the way it always does, and a small green spinner rides inside the band the pull opens, turning in
+/// step with the pull and spinning while the list loads. Long enough to refresh also gives a light tap, and the
 /// refresh itself a heavier one.
 struct PhonePullToRefresh: ViewModifier {
     let isRefreshing: Bool
@@ -13,11 +13,13 @@ struct PhonePullToRefresh: ViewModifier {
     @Binding var pullDistance: CGFloat
     let action: () async -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// How far the bounce has pulled the list down from its resting top, in points.
+    @State private var topGap: CGFloat = 0
 
     /// How far a pull must travel before letting go refreshes the list.
     static let triggerDistance: CGFloat = 72
 
-    /// How much of that distance the current pull has travelled, `0...1`, for the badge's ring.
+    /// How much of that distance the current pull has travelled, `0...1`, for the badge's spinner angle.
     private var pullProgress: CGFloat {
         min(max(pullDistance / Self.triggerDistance, 0), 1)
     }
@@ -27,9 +29,21 @@ struct PhonePullToRefresh: ViewModifier {
         isPulling && pullDistance > Self.triggerDistance
     }
 
+    /// Keeps the knob inside the empty band the pull opens above the first card, centred in it as it grows.
+    /// While the refresh runs the list is back at rest, so the knob sits just under the top edge.
+    private var badgeOffset: CGFloat {
+        guard isPulling, !isRefreshing else { return 8 }
+        return min(max((topGap - SeekRefreshBadge.diameter) / 2, 4), 56)
+    }
+
     func body(content: Content) -> some View {
         if SeekDevice.isPhone {
             content
+                .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                    max(-geometry.contentOffset.y, 0)
+                } action: { _, gap in
+                    topGap = gap
+                }
                 .sensoryFeedback(trigger: isArmed) { wasArmed, armed in
                     // A light tap the moment the pull is long enough, so the reader knows to let go.
                     armed && !wasArmed ? .impact(weight: .light, intensity: 0.7) : nil
@@ -66,9 +80,9 @@ struct PhonePullToRefresh: ViewModifier {
                 }
                 .overlay(alignment: .top) {
                     if isRefreshing || (isPulling && pullDistance > 16) {
-                        // The knob fills with the pull, turns green when armed, then spins while loading.
+                        // The knob sits in the gap the pull opens, fills with the pull, then spins while loading.
                         SeekRefreshBadge(progress: isRefreshing ? 1 : pullProgress, isRefreshing: isRefreshing)
-                            .padding(.top, 8)
+                            .offset(y: badgeOffset)
                             .accessibilityHidden(true)
                             .transition(.opacity)
                     }
