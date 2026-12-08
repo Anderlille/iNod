@@ -11,3 +11,5 @@ xcuserdata/
 .env
 *.p12
 *.mobileprovision
+.buildlogs/
+.workbuddy/
