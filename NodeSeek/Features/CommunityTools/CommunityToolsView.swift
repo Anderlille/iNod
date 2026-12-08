@@ -9,7 +9,7 @@ struct CommunityToolsView: View {
     @Environment(\.openAppDestination) private var openDestination
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var showsSignIn = false
-    @State private var browserURL: URL?
+    @State private var showsOfficialMail = false
 
     var body: some View {
         List {
@@ -38,22 +38,22 @@ struct CommunityToolsView: View {
                 .accessibilityIdentifier("community-row-rulings")
                 .communityRowStyle()
 
+                invitationsEntry
+                    .communityRowStyle()
+
                 Button {
-                    browserURL = CommunityToolsView.officialMailURL
+                    showsOfficialMail = true
                 } label: {
                     SettingsRowContent(
                         title: "官方邮箱",
-                        subtitle: "在浏览器里登录 NS 邮箱",
+                        subtitle: "使用 NodeSeek 账号登录 NS 邮箱",
                         symbol: .inkWriteMail
                     )
                     .contentShape(.rect)
                 }
                 .buttonStyle(.seekRow)
                 .accessibilityIdentifier("community-row-official-mail")
-                .communityRowStyle()
-
-                invitationsEntry
-                    .listRowInsets(CommunityMetrics.lastCommunityRowInsets)
+                .listRowInsets(CommunityMetrics.lastCommunityRowInsets)
             } header: {
                 SeekSectionTitle(title: "社区")
             }
@@ -68,7 +68,10 @@ struct CommunityToolsView: View {
         .sheet(isPresented: $showsSignIn) {
             SignInView()
         }
-        .inAppBrowser($browserURL)
+        // The mailbox signs in through the forum's own WebKit session, so cAuth can use the app's login.
+        .sheet(isPresented: $showsOfficialMail, onDismiss: { Task { await account.refresh(force: true) } }) {
+            WebsiteView(initialURL: CommunityToolsView.officialMailURL)
+        }
     }
 
     private var communityFeaturedTiles: some View {
