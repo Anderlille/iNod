@@ -4,7 +4,7 @@ import SwiftUI
 ///
 /// Pulling down at the top starts the refresh, but the list itself is frozen: no row follows the finger and no
 /// empty band opens. The green spinner stays in one place, turning with the pull and spinning once the new
-/// content is loading. The feed moves it below the pinned bar, at the top of the first post.
+/// content is loading. The feed centres it on the pinned bar instead of the list's top edge.
 struct PhonePullToRefresh: ViewModifier {
     let isRefreshing: Bool
     let isAtTop: Bool
@@ -31,11 +31,12 @@ struct PhonePullToRefresh: ViewModifier {
     func body(content: Content) -> some View {
         if SeekDevice.isPhone {
             content
-                // Freeze the list while the gesture owns the pull, so no row is dragged down.
-                .scrollDisabled(isPulling)
+                // Freeze the list while the gesture owns the pull, and keep it frozen through the refresh:
+                // a second pull during loading must not drag the rows down either.
+                .scrollDisabled(isPulling || isRefreshing)
                 .sensoryFeedback(trigger: isArmed) { wasArmed, armed in
                     // One tap only, at the moment the pull becomes long enough to refresh.
-                    armed && !wasArmed ? .impact(weight: .light, intensity: 0.7) : nil
+                    armed && !wasArmed ? .impact(weight: .light, intensity: 0.85) : nil
                 }
                 .simultaneousGesture(
                     DragGesture(minimumDistance: 8)

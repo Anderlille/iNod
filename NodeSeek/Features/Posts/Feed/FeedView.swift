@@ -349,7 +349,7 @@ struct FeedView: View {
         .modifier(PhonePullToRefresh(isRefreshing: isPullRefreshing, isAtTop: isAtTop,
                                      isPulling: $isPulling, pullDistance: $pullDistance,
                                      action: { await refreshFromMenu() },
-                                     indicatorOffset: pinnedPosts.isEmpty ? 8 : 40))
+                                     indicatorOffset: pinnedPosts.isEmpty ? 8 : 12))
         .gesture(TapGesture().onEnded { foldSearchIfEmpty() },
                  including: isSearchExpanded && !isSearch ? .all : .subviews)
         .onAppear { isSearchFocused = false }
