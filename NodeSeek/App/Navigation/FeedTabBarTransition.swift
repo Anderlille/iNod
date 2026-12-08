@@ -43,9 +43,26 @@ struct FeedTabBarTransition: UIViewControllerRepresentable {
                   let root = navigation.viewControllers.first,
                   let from = transition.viewController(forKey: .from),
                   let to = transition.viewController(forKey: .to),
-                  (hidesBar ? from : to) === root,
-                  (hidesBar ? to : from).preferredTransition != nil,
                   let tabs = navigation.tabBarController else {
+                diagnostic("update.skip")
+                return
+            }
+
+            // A quick edge return can finish with the root on top while the coordinator still
+            // describes the interrupted zoom push. Trust the actual navigation state and restore
+            // without starting another animation; the regular direction check can never match here.
+            let interruptedPushRestore = !hidesBar && !transition.isInteractive
+                && navigation.topViewController === root && from === root && to !== root
+                && to.preferredTransition != nil
+            if interruptedPushRestore {
+                diagnostic("interruptedPush.restore", transition: transition)
+                if tabs.isTabBarHidden { tabs.setTabBarHidden(false, animated: false) }
+                diagnostic("interruptedPush.restored", transition: transition)
+                return
+            }
+
+            guard (hidesBar ? from : to) === root,
+                  (hidesBar ? to : from).preferredTransition != nil else {
                 diagnostic("update.skip")
                 return
             }
@@ -76,12 +93,13 @@ struct FeedTabBarTransition: UIViewControllerRepresentable {
             let toIsRoot = to != nil && to === root
             let topIsRoot = navigation?.topViewController != nil && navigation?.topViewController === root
             let hidden = navigation?.tabBarController?.isTabBarHidden
+            let barHidden = navigation?.tabBarController?.tabBar.isHidden
             let interactive = coordinator?.isInteractive
             let gesture = navigation?.interactivePopGestureRecognizer?.state.rawValue
             let fromZoom = from?.preferredTransition != nil
             let toZoom = to?.preferredTransition != nil
             let time = String(format: "%.3f", ProcessInfo.processInfo.systemUptime)
-            let line = "ZoomDiag \(time) \(event) hidden=\(String(describing: hidden)) interactive=\(String(describing: interactive)) gesture=\(String(describing: gesture)) fromRoot=\(fromIsRoot) toRoot=\(toIsRoot) fromZoom=\(fromZoom) toZoom=\(toZoom) topRoot=\(topIsRoot)"
+            let line = "ZoomDiag \(time) \(event) hidden=\(String(describing: hidden)) barHidden=\(String(describing: barHidden)) interactive=\(String(describing: interactive)) gesture=\(String(describing: gesture)) fromRoot=\(fromIsRoot) toRoot=\(toIsRoot) fromZoom=\(fromZoom) toZoom=\(toZoom) topRoot=\(topIsRoot)"
             ZoomDiagnosticLog.record(line)
             #if DEBUG
             print(line)
