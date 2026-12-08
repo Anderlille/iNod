@@ -65,9 +65,8 @@ struct FeedTabBarTransition: UIViewControllerRepresentable {
             }
         }
 
-        /// Temporary DEBUG-only tracing for the quick interactive zoom return. No content or account data is logged.
+        /// Temporary on-device tracing for the quick interactive zoom return. No content or account data is logged.
         private func diagnostic(_ event: String, transition: UIViewControllerTransitionCoordinator? = nil) {
-            #if DEBUG
             let navigation = navigationController
             let coordinator = transition ?? navigation?.transitionCoordinator
             let root = navigation?.viewControllers.first
@@ -82,7 +81,10 @@ struct FeedTabBarTransition: UIViewControllerRepresentable {
             let fromZoom = from?.preferredTransition != nil
             let toZoom = to?.preferredTransition != nil
             let time = String(format: "%.3f", ProcessInfo.processInfo.systemUptime)
-            print("ZoomDiag \(time) \(event) hidden=\(String(describing: hidden)) interactive=\(String(describing: interactive)) gesture=\(String(describing: gesture)) fromRoot=\(fromIsRoot) toRoot=\(toIsRoot) fromZoom=\(fromZoom) toZoom=\(toZoom) topRoot=\(topIsRoot)")
+            let line = "ZoomDiag \(time) \(event) hidden=\(String(describing: hidden)) interactive=\(String(describing: interactive)) gesture=\(String(describing: gesture)) fromRoot=\(fromIsRoot) toRoot=\(toIsRoot) fromZoom=\(fromZoom) toZoom=\(toZoom) topRoot=\(topIsRoot)"
+            ZoomDiagnosticLog.record(line)
+            #if DEBUG
+            print(line)
             #endif
         }
     }
