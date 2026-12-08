@@ -148,7 +148,8 @@ struct CommunityRootView: View {
     private var compactLayout: some View {
         ForumNavigationStack(
             path: $compactPath,
-            restoresTabBarDuringZoom: true,
+            // SwiftUI alone owns the tab bar during zoom; a second UIKit animation can stall a quick reversal.
+            restoresTabBarDuringZoom: false,
             onOpenRootPost: { selectedPost = $0 }
         ) {
             FeedView(scrollToTopRequest: scrollToTopRequest)
