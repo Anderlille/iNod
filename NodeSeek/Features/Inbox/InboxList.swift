@@ -46,7 +46,10 @@ struct InboxList<Item: Identifiable, LeadingContent: View, Row: View>: View {
                                     offersWebsite: account.website.needsWebsite || account.signInStatus == .signedOut,
                                     retry: { Task { await reload() } }, verify: { showsVerification = true })
                 } else if items == nil || isBusy {
-                    ProgressView().accessibilityLabel("正在加载")
+                    // The same green spinner as the pull to refresh, so the inbox does not flash a grey one.
+                    SeekRefreshBadge(progress: 1, isRefreshing: true)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text("正在加载"))
                 } else {
                     ContentUnavailableView(emptyTitle, image: emptySymbol)
                         .allowsHitTesting(false)

@@ -69,6 +69,7 @@ struct PhonePullToRefresh: ViewModifier {
                         // The knob fills with the pull, turns green when armed, then spins while loading.
                         SeekRefreshBadge(progress: isRefreshing ? 1 : pullProgress, isRefreshing: isRefreshing)
                             .padding(.top, 8)
+                            .accessibilityHidden(true)
                             .transition(.opacity)
                     }
                 }
