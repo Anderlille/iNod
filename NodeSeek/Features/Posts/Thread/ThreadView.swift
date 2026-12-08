@@ -232,6 +232,9 @@ struct ThreadView: View {
         ])
         .macToolbar(.trailing, items: macToolbarItems)
         .hidesTabBarWhenPushed()
+        .background {
+            if presentation == .zoom { ZoomInteractivePopGate() }
+        }
         .safeAreaBar(edge: .top, spacing: 0) {
             if usesFloatingTopBar {
                 GlassEffectContainer(spacing: 8) {
