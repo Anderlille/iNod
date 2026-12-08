@@ -109,7 +109,8 @@ struct SeekSpinner: View {
 /// Keeps the system refresh control only where the custom pull does not replace it.
 struct OptionalSystemRefresh: ViewModifier {
     let isEnabled: Bool
-    let action: () async -> Void
+    /// `refreshable` wants a sendable action, so the closure is typed the same way it expects.
+    let action: @Sendable () async -> Void
 
     func body(content: Content) -> some View {
         if isEnabled {
