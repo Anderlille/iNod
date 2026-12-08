@@ -34,11 +34,11 @@ struct InAppBrowserView: View {
                     }
                     ToolbarItem(placement: .bottomBar) {
                         Button("后退", image: .inkBack) { goBack() }
-                            .disabled(page.backForwardList.backItem == nil)
+                            .disabled(page.backForwardList.backList.isEmpty)
                     }
                     ToolbarItem(placement: .bottomBar) {
                         Button("前进", image: .inkNext) { goForward() }
-                            .disabled(page.backForwardList.forwardItem == nil)
+                            .disabled(page.backForwardList.forwardList.isEmpty)
                     }
                     ToolbarItem(placement: .bottomBar) {
                         Button("重新加载", image: .inkReloadPage) { page.reload() }
@@ -53,12 +53,14 @@ struct InAppBrowserView: View {
     }
 
     private func goBack() {
-        guard let item = page.backForwardList.backItem else { return }
+        // The list runs oldest first, so the page just left is its last item.
+        guard let item = page.backForwardList.backList.last else { return }
         page.load(item)
     }
 
     private func goForward() {
-        guard let item = page.backForwardList.forwardItem else { return }
+        // The list starts at the page just ahead.
+        guard let item = page.backForwardList.forwardList.first else { return }
         page.load(item)
     }
 }

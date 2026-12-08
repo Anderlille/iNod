@@ -201,7 +201,7 @@ public actor ForumImageLoader {
         webView.frame = CGRect(origin: .zero, size: canvas)
         let configuration = WKSnapshotConfiguration()
         configuration.rect = webView.bounds
-        configuration.snapshotWidth = canvas.width
+        configuration.snapshotWidth = NSNumber(value: Double(canvas.width))
         let snapshot = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<UIImage, Error>) in
             webView.takeSnapshot(with: configuration) { image, error in
                 if let image { continuation.resume(returning: image) }
