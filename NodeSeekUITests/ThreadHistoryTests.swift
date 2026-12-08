@@ -53,6 +53,10 @@ final class ThreadHistoryTests: XCTestCase {
         app.launchArguments.append("--ui-test-no-carousel-autoplay")
         app.launch()
 
+        // An iPhone folds pinned posts behind a capsule, so open it before looking for the card.
+        let capsule = app.buttons["展开置顶帖"]
+        if capsule.waitForExistence(timeout: 10) { capsule.tap() }
+
         let post = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "置顶，\(title)")).firstMatch
         XCTAssertTrue(post.waitForExistence(timeout: 10))
         post.tap()

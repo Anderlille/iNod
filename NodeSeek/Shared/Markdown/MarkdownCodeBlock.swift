@@ -1,16 +1,58 @@
 import NodeSeekCore
 import SwiftUI
+import UIKit
 
 struct MarkdownCodeBlock: View {
-    private let content: AttributedString
+    private let text: String
     private let isTerminal: Bool
+    /// The width the block may fill, so long lines shrink to fit instead of running off the card.
+    @State private var availableWidth: CGFloat = 0
 
     init(text: String) {
+        self.text = text
         isTerminal = text.contains("\u{1B}")
+    }
+
+    /// The size the block reads at when its lines fit; anything longer shrinks from here.
+    @ScaledMetric(relativeTo: .footnote) private var baseFontSize: CGFloat = 13
+    /// Below this the text stops shrinking and the block scrolls sideways instead.
+    private static let minimumFontSize: CGFloat = 7
+    private static let horizontalPadding: CGFloat = 14
+
+    var body: some View {
+        let fontSize = Self.fittedFontSize(for: text, available: availableWidth, base: baseFontSize)
+        ScrollView(.horizontal) {
+            Text(Self.attributed(text, size: fontSize))
+                .foregroundStyle(isTerminal ? Color(white: 0.9) : .primary)
+                .textSelection(.enabled)
+                .fixedSize(horizontal: true, vertical: true)
+                .padding(Self.horizontalPadding)
+        }
+        .contentMargins(.horizontal, 0, for: .scrollContent)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(isTerminal ? Color(white: 0.1) : Color.seekTray.opacity(0.65), in: .rect(cornerRadius: 12))
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { availableWidth = $0 }
+    }
+
+    /// Shrinks the font until the longest line fits the block, so a wide report fills the card the way an image does.
+    private static func fittedFontSize(for text: String, available: CGFloat, base: CGFloat) -> CGFloat {
+        let usable = available - 2 * horizontalPadding
+        guard usable > 0 else { return base }
+        // Measure what the reader sees, without the escape codes that colour it.
+        let plain = ANSIText.parse(text).map(\.text).joined()
+        let longest = plain.components(separatedBy: "\n").max { $0.count < $1.count } ?? ""
+        guard !longest.isEmpty else { return base }
+        let font = UIFont.monospacedSystemFont(ofSize: base, weight: .regular)
+        let width = (longest as NSString).size(withAttributes: [.font: font]).width
+        guard width > usable else { return base }
+        return max(minimumFontSize, base * usable / width)
+    }
+
+    private static func attributed(_ text: String, size: CGFloat) -> AttributedString {
         var content = AttributedString()
         for run in ANSIText.parse(text) {
             var part = AttributedString(run.text)
-            var font = Font.system(.footnote, design: .monospaced)
+            var font = Font.system(size: size, design: .monospaced)
             if run.style.bold { font = font.bold() }
             if run.style.italic { font = font.italic() }
             part.font = font
@@ -19,20 +61,7 @@ struct MarkdownCodeBlock: View {
             if run.style.underlined { part.underlineStyle = .single }
             content.append(part)
         }
-        self.content = content
-    }
-
-    var body: some View {
-        ScrollView(.horizontal) {
-            Text(content)
-                .foregroundStyle(isTerminal ? Color(white: 0.9) : .primary)
-                .textSelection(.enabled)
-                .fixedSize(horizontal: true, vertical: true)
-                .padding(14)
-        }
-        .contentMargins(.horizontal, 0, for: .scrollContent)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(isTerminal ? Color(white: 0.1) : Color.seekTray.opacity(0.65), in: .rect(cornerRadius: 12))
+        return content
     }
 
     private static func color(_ color: ANSIColor) -> Color {

@@ -9,31 +9,44 @@ struct InboxRow: View {
     let isUnread: Bool
     @Environment(\.calendar) private var calendar
     @Environment(\.dynamicTypeSize) private var typeSize
+    @AppStorage("feed.density") private var density = FeedDensity.standard
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            AvatarView(name: name, url: avatarURL, size: 40)
+        let row = HStack(alignment: .top, spacing: 12) {
+            AvatarView(name: name, url: avatarURL, size: SeekDevice.isPhone ? density.inboxAvatarSize : 40)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(title)
-                        .font(.headline.weight(isUnread ? .semibold : .regular))
+                        .font(SeekDevice.isPhone ? density.titleFont : .headline.weight(isUnread ? .semibold : .regular))
                         .foregroundStyle(Color.seekInk)
                         .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if !typeSize.isAccessibilitySize { timestamp.fixedSize() }
                 }
                 Text(detail)
-                    .font(.subheadline)
+                    .font(SeekDevice.isPhone ? density.authorFont : .subheadline)
                     .foregroundStyle(.secondary)
                     .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                 if typeSize.isAccessibilitySize { timestamp }
             }
             .frame(minHeight: 40, alignment: .center)
         }
-        .contentShape(.rect)
-        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] + 52 }
-        .alignmentGuide(.listRowSeparatorTrailing) { $0[.trailing] }
-        .accessibilityElement(children: .combine)
+
+        if SeekDevice.isPhone {
+            // An iPhone lists notifications as cards on the canvas, the way the feed lists posts.
+            row
+                .padding(density.inboxPadding)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.seekCard, in: .rect(cornerRadius: PostRow.cornerRadius))
+                .contentShape(.rect(cornerRadius: PostRow.cornerRadius))
+                .accessibilityElement(children: .combine)
+        } else {
+            row
+                .contentShape(.rect)
+                .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] + 52 }
+                .alignmentGuide(.listRowSeparatorTrailing) { $0[.trailing] }
+                .accessibilityElement(children: .combine)
+        }
     }
 
     private var timestamp: some View {

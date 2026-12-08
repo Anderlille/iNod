@@ -33,6 +33,7 @@ struct ThreadView: View {
     @State private var isLoading = true
     @State private var showsVerification = false
     @State private var showsSignIn = false
+    @State private var browserURL: URL?
     @State private var isWritingReply = false
     @State private var pendingReply: ThreadReplyRequest?
     @State private var editorRequest: EditorRequest?
@@ -207,8 +208,13 @@ struct ThreadView: View {
                 } else {
                     openURL(url)
                 }
-            default:
+            case .native:
+                // Another forum page the navigation stack can show.
                 openURL(url)
+            case .website(let target):
+                openOutside(target)
+            case nil:
+                openOutside(url)
             }
             return .handled
         })
@@ -316,6 +322,7 @@ struct ThreadView: View {
         .sheet(isPresented: $showsVerification, onDismiss: { refreshID = UUID() }) {
             WebsiteView(initialURL: post.url)
         }
+        .inAppBrowser($browserURL)
         .sheet(isPresented: $showsSignIn, onDismiss: {
             if accessError == .signInRequired, account.isLoggedIn { refreshID = UUID() }
         }) { SignInView() }
@@ -344,6 +351,15 @@ struct ThreadView: View {
             Button("取消", role: .cancel) { }
         } message: { failure in
             Text(failure.message)
+        }
+    }
+
+    /// An iPhone reads a page the app has no screen for in its own browser; iPad and Mac hand it to the system.
+    private func openOutside(_ target: URL) {
+        if SeekDevice.isPhone {
+            browserURL = target
+        } else {
+            openURL(target)
         }
     }
 

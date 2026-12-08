@@ -34,7 +34,7 @@ struct ConversationView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     ConversationTimeline(messages: data.items, userID: userID, outbox: outbox,
-                                         visibilityChanged: updateVisibility) { row in
+                                         visibilityChanged: updateVisibility, onQuote: quote) { row in
                         account.inbox.retryMessage(row, peerID: peer.id, userID: userID)
                     }
                 }
@@ -187,5 +187,18 @@ struct ConversationView: View {
         draft.content = ""
         MessageDraftStore.save(draft, ownerID: userID, peerID: peer.id)
         sendCount += 1
+    }
+
+    /// Drops the quoted message into the composer as a Markdown quote and puts the cursor after it.
+    private func quote(_ content: String) {
+        let quoted = content
+            .split(separator: "\n", omittingEmptySubsequences: false)
+            .map { "> \($0)" }
+            .joined(separator: "\n")
+        if !draft.content.isEmpty, !draft.content.hasSuffix("\n") {
+            draft.content += "\n"
+        }
+        draft.content += quoted + "\n\n"
+        isFocused = true
     }
 }

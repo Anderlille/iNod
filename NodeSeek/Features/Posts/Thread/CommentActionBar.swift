@@ -130,6 +130,10 @@ struct CommentActionBar: View {
     private var openDock: some View {
         // Items reveal from the trailing edge, where the folded dots were, toward the leading edge.
         HStack(spacing: 0) {
+            // The open dock can stay open over the reply's text, so it carries its own way out.
+            Button { setExpanded(false) } label: { CommentToolButtonLabel(symbol: .inkClose) }
+                .accessibilityLabel("收起操作")
+                .modifier(DockItemReveal(isShown: revealsItems, order: 5))
             reactionButton(.upvote, symbol: comment.upvoted == true ? .inkUpvoted : .inkUpvote,
                            count: comment.upvoteCount, tint: .seekGreen, isSelected: comment.upvoted == true)
                 .accessibilityLabel("\(comment.upvoteCount) 个赞，\(comment.upvoted == true ? "已点赞" : "点赞")")

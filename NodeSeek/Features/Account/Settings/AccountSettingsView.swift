@@ -6,6 +6,8 @@ struct AccountSettingsView: View {
     let userID: Int
     @Environment(AccountSession.self) private var account
     @AppStorage("appearance") private var appearance = AppAppearance.system
+    @AppStorage("feed.density") private var density = FeedDensity.standard
+    @AppStorage("feed.titleLines") private var titleLines = FeedTitleLines.three
     @AppStorage("showsBlockedContent") private var showsBlocked = false
     @State private var confirmsSignOut = false
     @State private var showsError = false
@@ -126,6 +128,50 @@ struct AccountSettingsView: View {
                         label: \.title
                     )
                     .accessibilityIdentifier("settings-appearance-picker")
+                }
+                .padding(.vertical, 2)
+                .settingsRowStyle(alignSeparator: false)
+
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(spacing: AccountSettingsMetrics.rowSpacing) {
+                        SeekIconTile(symbol: .inkAppearance)
+                        VStack(alignment: .leading, spacing: AccountSettingsMetrics.rowLineSpacing) {
+                            Text("列表布局")
+                                .foregroundStyle(Color.seekInk)
+                            Text("首页帖子与通知卡片的大小和字号")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    SeekSegmentedPicker(
+                        title: "列表布局",
+                        selection: $density,
+                        options: FeedDensity.allCases,
+                        label: \.title
+                    )
+                    .accessibilityIdentifier("settings-density-picker")
+                }
+                .padding(.vertical, 2)
+                .settingsRowStyle(alignSeparator: false)
+
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(spacing: AccountSettingsMetrics.rowSpacing) {
+                        SeekIconTile(symbol: .inkReadPost)
+                        VStack(alignment: .leading, spacing: AccountSettingsMetrics.rowLineSpacing) {
+                            Text("首页标题行数")
+                                .foregroundStyle(Color.seekInk)
+                            Text("每张帖子卡片最多显示几行标题")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    SeekSegmentedPicker(
+                        title: "首页标题行数",
+                        selection: $titleLines,
+                        options: FeedTitleLines.allCases,
+                        label: \.title
+                    )
+                    .accessibilityIdentifier("settings-title-lines-picker")
                 }
                 .padding(.vertical, 2)
                 .settingsRowStyle(alignSeparator: false)

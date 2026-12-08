@@ -40,6 +40,12 @@ struct FeedView: View {
     @State private var loadedKey: SiteRequestKey?
     @State private var loadedRefreshID: UUID?
     @State private var showsCategories = false
+    @State private var showsPinnedPosts = false
+    /// The iPhone's own pull to refresh, which keeps the list still while it loads.
+    @State private var isPullRefreshing = false
+    @State private var isPulling = false
+    @State private var pullDistance: CGFloat = 0
+    @State private var isAtTop = true
     @State private var isSearchExpanded = false
     @FocusState private var isSearchFocused: Bool
     @ScaledMetric(relativeTo: .body) private var actionSymbolSize = 20.0
@@ -135,7 +141,7 @@ struct FeedView: View {
                 UserDefaults.standard.set(sort.rawValue, forKey: Self.sortKey)
             }
         }
-        .refreshable { await load(reset: true, force: true) }
+        .modifier(OptionalSystemRefresh(isEnabled: !SeekDevice.isPhone) { await load(reset: true, force: true) })
         .menuRefreshable { await load(reset: true, force: true) }
         .task(id: requestKey) { await load(reset: true) }
         .task(id: account.revision) { if !recommended { await categories.refresh() } }
@@ -239,7 +245,26 @@ struct FeedView: View {
                     topMargin(visualHeight: verticalMargin)
                 }
                 if matchesVisibility {
-                    if pinnedPosts.count > 1 {
+                    if SeekDevice.isPhone {
+                        // Pinned posts stay folded behind a thin capsule until the reader asks for them.
+                        if !pinnedPosts.isEmpty {
+                            PinnedPostCapsule(count: pinnedPosts.count, isExpanded: showsPinnedPosts) {
+                                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) {
+                                    showsPinnedPosts.toggle()
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .listRowSeparator(.hidden)
+                            .listRowBackground(Color.clear)
+                            .listRowInsets(EdgeInsets(top: PostRow.listVerticalInset, leading: 16,
+                                                      bottom: PostRow.listVerticalInset, trailing: 16))
+                            if showsPinnedPosts {
+                                ForEach(pinnedPosts) { post in
+                                    postRow(post)
+                                }
+                            }
+                        }
+                    } else if pinnedPosts.count > 1 {
                         PinnedPostCarousel(posts: pinnedPosts, card: postButton)
                             .id(loadedKey)
                             .listRowSeparator(.hidden)
@@ -301,6 +326,13 @@ struct FeedView: View {
         .onScrollPhaseChange { _, phase in
             if phase == .interacting { foldSearchIfEmpty() }
         }
+        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y <= 1 } action: { _, atTop in
+            isAtTop = atTop
+        }
+        .modifier(PhonePullToRefresh(isRefreshing: isPullRefreshing, isAtTop: isAtTop,
+                                     isPulling: $isPulling, pullDistance: $pullDistance) {
+            await refreshByPull()
+        })
         .gesture(TapGesture().onEnded { foldSearchIfEmpty() },
                  including: isSearchExpanded && !isSearch ? .all : .subviews)
         .onAppear { isSearchFocused = false }
@@ -331,6 +363,13 @@ struct FeedView: View {
         guard isSearchExpanded else { return }
         isSearchFocused = false
         if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { closeSearch() }
+    }
+
+    /// The iPhone's pull: the spinner above the first card stays up until the new page has arrived.
+    private func refreshByPull() async {
+        isPullRefreshing = true
+        defer { isPullRefreshing = false }
+        await load(reset: true, force: true)
     }
 
     private func postRow(_ post: PostSummary) -> some View {

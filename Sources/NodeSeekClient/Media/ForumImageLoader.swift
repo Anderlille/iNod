@@ -1,7 +1,9 @@
 import NodeSeekCore
 import Foundation
 import ImageIO
+import UIKit
 import UniformTypeIdentifiers
+import WebKit
 
 public actor ForumImageLoader {
     public static let shared = ForumImageLoader()
@@ -144,14 +146,84 @@ public actor ForumImageLoader {
         try await ImageWorkLimiter.load(prioritized: prioritized) { [session] in
             try await Self.imageData(for: key.url, session: session)
         } decode: { data in
-            guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-                  let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
-                    kCGImageSourceCreateThumbnailFromImageAlways: true,
-                    kCGImageSourceCreateThumbnailWithTransform: true,
-                    kCGImageSourceThumbnailMaxPixelSize: key.size.maxPixels,
-                    kCGImageSourceShouldCacheImmediately: true
-                  ] as CFDictionary) else { throw SiteError.message("图片暂时无法加载，请重试。") }
-            return image
+            if let image = Self.decodeRaster(data, maxPixels: key.size.maxPixels) { return image }
+            // ImageIO reads no vector image, so an SVG is drawn by WebKit instead.
+            if Self.looksLikeSVG(data) { return try await Self.rasterizeSVG(data, maxPixels: key.size.maxPixels) }
+            throw SiteError.message("图片暂时无法加载，请重试。")
         }
+    }
+
+    private static func decodeRaster(_ data: Data, maxPixels: Int) -> CGImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixels,
+            kCGImageSourceShouldCacheImmediately: true
+        ] as CFDictionary)
+    }
+
+    /// Whether the bytes start an SVG document, allowing a byte order mark, an XML declaration or comments.
+    private static func looksLikeSVG(_ data: Data) -> Bool {
+        guard let head = String(data: data.prefix(2048), encoding: .utf8) else { return false }
+        let lowered = head.lowercased()
+        return lowered.contains("<svg")
+    }
+
+    /// Draws an SVG with WebKit and returns the picture at the requested size.
+    @MainActor
+    private static func rasterizeSVG(_ data: Data, maxPixels: Int) async throws -> CGImage {
+        let svg = String(decoding: data, as: UTF8.self)
+        let html = """
+        <!doctype html><html><head><meta charset="utf-8">
+        <style>html,body{margin:0;padding:0;background:transparent}svg{display:block;width:100%;height:auto}</style>
+        </head><body>\(svg)</body></html>
+        """
+        let webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 320, height: 320))
+        let waiter = SVGLoadWaiter()
+        webView.navigationDelegate = waiter
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            waiter.continuation = continuation
+            webView.loadHTMLString(html, baseURL: nil)
+        }
+        // The drawing's own size decides the canvas, so a wide banner and a square icon both keep their shape.
+        let measured: Any? = try? await webView.evaluateJavaScript("""
+        (() => { const s = document.querySelector('svg'); if (!s) return null; const r = s.getBoundingClientRect();
+        return [r.width, r.height]; })()
+        """)
+        var size = CGSize(width: 320, height: 320)
+        if let measured, let values = measured as? [Double], values.count == 2, values[0] > 0, values[1] > 0 {
+            size = CGSize(width: values[0], height: values[1])
+        }
+        let scale = min(1, CGFloat(maxPixels) / max(size.width, size.height))
+        let canvas = CGSize(width: max(1, (size.width * scale).rounded()),
+                            height: max(1, (size.height * scale).rounded()))
+        webView.frame = CGRect(origin: .zero, size: canvas)
+        let configuration = WKSnapshotConfiguration()
+        configuration.rect = webView.bounds
+        configuration.snapshotWidth = canvas.width
+        let snapshot = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<UIImage, Error>) in
+            webView.takeSnapshot(with: configuration) { image, error in
+                if let image { continuation.resume(returning: image) }
+                else { continuation.resume(throwing: error ?? SiteError.message("图片暂时无法加载，请重试。")) }
+            }
+        }
+        guard let image = snapshot.cgImage else { throw SiteError.message("图片暂时无法加载，请重试。") }
+        return image
+    }
+}
+
+/// Resumes once the SVG document has finished loading, whichever way the load ends.
+@MainActor
+private final class SVGLoadWaiter: NSObject, WKNavigationDelegate {
+    var continuation: CheckedContinuation<Void, Never>?
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { resume() }
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) { resume() }
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error) { resume() }
+
+    private func resume() {
+        continuation?.resume()
+        continuation = nil
     }
 }

@@ -15,6 +15,11 @@ struct InboxList<Item: Identifiable, LeadingContent: View, Row: View>: View {
     @Environment(AccountSession.self) private var account
     @State private var isRefreshing = false
     @State private var showsVerification = false
+    /// The iPhone's own pull to refresh, which keeps the list still while it loads.
+    @State private var isPullRefreshing = false
+    @State private var isPulling = false
+    @State private var pullDistance: CGFloat = 0
+    @State private var isAtTop = true
 
     var body: some View {
         List {
@@ -29,8 +34,14 @@ struct InboxList<Item: Identifiable, LeadingContent: View, Row: View>: View {
                     }
                 }
                 ForEach(items, content: row)
-                    .listRowInsets(EdgeInsets(top: 12, leading: 0, bottom: 12, trailing: 0))
+                    // The list's readable margins already inset a row by one gutter, so an iPhone card
+                    // keeps zero side insets and lines up with the feed's cards.
+                    .listRowInsets(SeekDevice.isPhone
+                                   ? EdgeInsets(top: PostRow.listVerticalInset, leading: 0,
+                                                bottom: PostRow.listVerticalInset, trailing: 0)
+                                   : EdgeInsets(top: 12, leading: 0, bottom: 12, trailing: 0))
                     .listRowBackground(Color.clear)
+                    .listRowSeparator(SeekDevice.isPhone ? .hidden : .automatic)
                     .listRowSeparatorTint(.seekHairline)
             } else {
                 // Keep the list scrollable when neither a search field nor inbox rows are visible.
@@ -46,11 +57,18 @@ struct InboxList<Item: Identifiable, LeadingContent: View, Row: View>: View {
         .scrollContentBackground(.hidden)
         .scrollEdgeEffectStyle(.soft, for: .top)
         .readableContentMargins()
-        .refreshable {
+        .modifier(OptionalSystemRefresh(isEnabled: !SeekDevice.isPhone) {
             isRefreshing = true
             defer { isRefreshing = false }
             await reload()
+        })
+        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y <= 1 } action: { _, atTop in
+            isAtTop = atTop
         }
+        .modifier(PhonePullToRefresh(isRefreshing: isPullRefreshing, isAtTop: isAtTop,
+                                     isPulling: $isPulling, pullDistance: $pullDistance) {
+            await refreshByPull()
+        })
         .background {
             if isSelected {
                 Color.clear.menuRefreshable { await reload() }
@@ -73,5 +91,12 @@ struct InboxList<Item: Identifiable, LeadingContent: View, Row: View>: View {
         .sheet(isPresented: $showsVerification, onDismiss: { Task { await reload() } }) {
             WebsiteView(initialURL: NodeSeekRoute.home.url)
         }
+    }
+
+    /// The iPhone's pull: the badge above the first card stays up until the new list has arrived.
+    private func refreshByPull() async {
+        isPullRefreshing = true
+        defer { isPullRefreshing = false }
+        await reload()
     }
 }

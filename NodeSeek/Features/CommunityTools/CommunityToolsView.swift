@@ -3,10 +3,13 @@ import NodeSeekClient
 import SwiftUI
 
 struct CommunityToolsView: View {
+    /// The official NS mail, which signs in with the reader's NodeSeek account.
+    static let officialMailURL = URL(string: "https://seek.li/")!
     @Environment(AccountSession.self) private var account
     @Environment(\.openAppDestination) private var openDestination
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var showsSignIn = false
+    @State private var browserURL: URL?
 
     var body: some View {
         List {
@@ -74,6 +77,20 @@ struct CommunityToolsView: View {
             }
 
             Section {
+                if SeekDevice.isPhone {
+                    Button {
+                        browserURL = CommunityToolsView.officialMailURL
+                    } label: {
+                        SettingsRowContent(
+                            title: "官方邮箱",
+                            subtitle: "在内嵌浏览器里登录 NS 邮箱",
+                            symbol: .inkWriteMail
+                        )
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.seekRow)
+                    .accessibilityIdentifier("community-row-official-mail")
+                }
                 NavigationLink(value: AppDestination.siteArticle(path: "about", title: "关于本站")) {
                     SeekRowLabel(title: "关于本站", symbol: .inkSiteAbout)
                 }
@@ -105,6 +122,7 @@ struct CommunityToolsView: View {
         .sheet(isPresented: $showsSignIn) {
             SignInView()
         }
+        .inAppBrowser($browserURL)
     }
 
     private var communityFeaturedTiles: some View {

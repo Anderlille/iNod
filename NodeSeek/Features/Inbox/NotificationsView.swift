@@ -87,12 +87,18 @@ struct NotificationsView: View {
             }
             .frame(minHeight: 44)
 
-            HStack(spacing: 24) {
-                ForEach(NotificationTab.allCases) { tab in
-                    tabButton(tab)
+            if SeekDevice.isPhone {
+                // The iPhone reads the two tabs as one capsule, like the feed's own segmented control.
+                capsuleTabs
+                    .padding(.bottom, 8)
+            } else {
+                HStack(spacing: 24) {
+                    ForEach(NotificationTab.allCases) { tab in
+                        tabButton(tab)
+                    }
                 }
+                .animation(reduceMotion ? nil : NotificationTab.animation(reduceMotion: false), value: selection)
             }
-            .animation(reduceMotion ? nil : NotificationTab.animation(reduceMotion: false), value: selection)
         }
         .padding(.top, 8)
         .padding(.horizontal, SeekLayout.gutter)
@@ -101,6 +107,40 @@ struct NotificationsView: View {
         .overlay(alignment: .bottom) {
             Color.seekHairline.frame(height: 0.5)
         }
+    }
+
+    private var capsuleTabs: some View {
+        HStack(spacing: 4) {
+            ForEach(NotificationTab.allCases) { tab in
+                let isSelected = tab == selection
+                let isUnread = hasUnread(tab)
+                Button {
+                    withAnimation(NotificationTab.animation(reduceMotion: reduceMotion)) { selection = tab }
+                } label: {
+                    HStack(spacing: 6) {
+                        Text(tab.rawValue)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(isSelected ? Color.seekInk : .secondary)
+                        if isUnread {
+                            Circle()
+                                .fill(Color.seekGreen)
+                                .frame(width: 5, height: 5)
+                                .accessibilityHidden(true)
+                        }
+                    }
+                    .padding(.horizontal, 12)
+                    .frame(maxWidth: .infinity, minHeight: 36)
+                    .background(isSelected ? Color.seekCard : .clear, in: .capsule)
+                }
+                .buttonStyle(.seekRow)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+                .accessibilityValue(isUnread ? Text("有未读") : Text(""))
+            }
+        }
+        .padding(4)
+        .background(Color.seekTray.opacity(0.65), in: .capsule)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("通知类型")
     }
 
     private func tabButton(_ tab: NotificationTab) -> some View {
