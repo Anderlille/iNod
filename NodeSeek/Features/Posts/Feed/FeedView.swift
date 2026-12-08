@@ -41,6 +41,8 @@ struct FeedView: View {
     @State private var loadedRefreshID: UUID?
     @State private var showsCategories = false
     @State private var showsPinnedPosts = false
+    /// Which pinned post the opened carousel is showing, for the dots inside the bar.
+    @State private var pinnedCurrentID: Int?
     /// The iPhone's own pull to refresh, which keeps the list still while it loads.
     @State private var isPullRefreshing = false
     @State private var isPulling = false
@@ -253,7 +255,8 @@ struct FeedView: View {
                     if SeekDevice.isPhone {
                         // Pinned posts stay folded behind a thin capsule until the reader asks for them.
                         if !pinnedPosts.isEmpty {
-                            PinnedPostCapsule(count: pinnedPosts.count, isExpanded: showsPinnedPosts) {
+                            PinnedPostCapsule(count: pinnedPosts.count, isExpanded: showsPinnedPosts,
+                                              currentIndex: pinnedPosts.firstIndex { $0.id == pinnedCurrentID } ?? 0) {
                                 withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) {
                                     showsPinnedPosts.toggle()
                                 }
@@ -264,8 +267,9 @@ struct FeedView: View {
                             .listRowInsets(EdgeInsets(top: PostRow.listVerticalInset, leading: 16,
                                                       bottom: PostRow.listVerticalInset, trailing: 16))
                             if showsPinnedPosts {
-                                // Opened, the pinned posts swipe sideways from one to the next.
-                                PinnedPostCarousel(posts: pinnedPosts, card: postButton)
+                                // Opened, the pinned posts swipe sideways; the bar carries their page dots.
+                                PinnedPostCarousel(posts: pinnedPosts, card: postButton, showsIndicators: false,
+                                                   onPageChange: { pinnedCurrentID = $0 })
                                     .id(loadedKey)
                                     .listRowSeparator(.hidden)
                                     .listRowInsets(EdgeInsets())

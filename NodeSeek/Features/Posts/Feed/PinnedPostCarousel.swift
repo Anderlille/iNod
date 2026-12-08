@@ -35,6 +35,10 @@ struct PinnedPostCarousel<Card: View>: View {
 
     let posts: [PostSummary]
     let card: (PostSummary) -> Card
+    /// False when the page dots are drawn elsewhere, such as inside the bar that opens the carousel.
+    var showsIndicators = true
+    /// Reports the page the carousel settles on, for a bar that draws the dots itself.
+    var onPageChange: ((Int?) -> Void)?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
     @Environment(\.layoutDirection) private var layoutDirection
@@ -144,32 +148,35 @@ struct PinnedPostCarousel<Card: View>: View {
             }
             #endif
 
-            HStack(spacing: 0) {
-                ForEach(posts) { post in
-                    let isCurrent = post.id == currentID
-                    Button {
-                        if isCurrent {
-                            deadline = nil
-                            restart += 1
-                        } else {
-                            show(pageForIndicator(post.id))
+            if showsIndicators {
+                HStack(spacing: 0) {
+                    ForEach(posts) { post in
+                        let isCurrent = post.id == currentID
+                        Button {
+                            if isCurrent {
+                                deadline = nil
+                                restart += 1
+                            } else {
+                                show(pageForIndicator(post.id))
+                            }
+                        } label: {
+                            indicator(for: post.id, isCurrent: isCurrent)
+                                .frame(width: 24, height: 24)
+                                .background(.clear)
+                                .contentShape(.rect)
                         }
-                    } label: {
-                        indicator(for: post.id, isCurrent: isCurrent)
-                            .frame(width: 24, height: 24)
-                            .background(.clear)
-                            .contentShape(.rect)
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel(post.title)
+                        .accessibilityAddTraits(isCurrent ? .isSelected : [])
                     }
-                    .buttonStyle(.borderless)
-                    .accessibilityLabel(post.title)
-                    .accessibilityAddTraits(isCurrent ? .isSelected : [])
                 }
+                .transaction { $0.animation = nil }
+                // Match the top inset of the next list card below the indicators.
+                .padding(.top, PostRow.listVerticalInset)
             }
-            .transaction { $0.animation = nil }
-            // Match the top inset of the next list card below the indicators.
-            .padding(.top, PostRow.listVerticalInset)
         }
         .onScrollVisibilityChange { isVisible = $0 }
+        .onChange(of: settledID) { _, id in onPageChange?(id) }
         .onChange(of: posts.map(\.id)) { _, ids in
             if let settledID, !ids.contains(settledID), let firstID = ids.first {
                 self.settledID = firstID

@@ -4,6 +4,8 @@ import SwiftUI
 struct PinnedPostCapsule: View {
     let count: Int
     let isExpanded: Bool
+    /// Which pinned post the opened carousel is showing, so the bar can carry the page dots.
+    var currentIndex = 0
     let toggle: () -> Void
 
     var body: some View {
@@ -17,6 +19,9 @@ struct PinnedPostCapsule: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 0)
+                if isExpanded, count > 1 {
+                    PinnedPageDots(count: count, currentIndex: currentIndex)
+                }
                 PinnedChevron(isExpanded: isExpanded)
             }
             .padding(.horizontal, 12)
@@ -29,6 +34,23 @@ struct PinnedPostCapsule: View {
         .buttonStyle(.seekRow)
         .accessibilityLabel(Text(isExpanded ? "收起置顶帖" : "展开置顶帖"))
         .accessibilityValue(Text("\(count) 篇"))
+    }
+}
+
+/// The carousel's page dots, drawn inside the bar rather than under the cards.
+private struct PinnedPageDots: View {
+    let count: Int
+    let currentIndex: Int
+
+    var body: some View {
+        HStack(spacing: 5) {
+            ForEach(0..<count, id: \.self) { index in
+                Capsule()
+                    .fill(index == currentIndex ? Color.seekInk : Color.secondary.opacity(0.35))
+                    .frame(width: index == currentIndex ? 16 : 5, height: 5)
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
 

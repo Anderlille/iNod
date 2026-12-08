@@ -3,7 +3,7 @@ import SwiftUI
 /// The iPhone's pull to refresh.
 ///
 /// The system refresh control pushes the whole list down and leaves a tall empty band above it. Here the list
-/// stays where it is: a pull at the top freezes the scroll, and a small spinner appears above the first card.
+/// scrolls the way it always does, and a small native spinner appears above the first card while it loads.
 struct PhonePullToRefresh: ViewModifier {
     let isRefreshing: Bool
     let isAtTop: Bool
@@ -18,8 +18,6 @@ struct PhonePullToRefresh: ViewModifier {
     func body(content: Content) -> some View {
         if SeekDevice.isPhone {
             content
-                // Freezing the scroll keeps the cards still while the reader pulls.
-                .scrollDisabled(isPulling)
                 .simultaneousGesture(
                     DragGesture(minimumDistance: 8)
                         .onChanged { value in
