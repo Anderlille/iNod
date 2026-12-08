@@ -134,7 +134,7 @@ private struct MarkdownTable: View {
                                 .gridCellUnsizedAxes(.horizontal)
                         }
                         ForEach(cells.indices, id: \.self) { column in
-                            let text = ForumText.attributed(cells[column], baseURL: documentURL)
+                            let text = ForumText.attributed(cells[column], baseURL: documentURL).withSeekLinkTint
                             MarkdownTableCellLayout {
                                 TextWithTrailingLabel(text: Text(text).font(.subheadline.weight(row == 0 ? .semibold : .regular)),
                                                       label: nil, hasLinks: text.runs.contains { $0.link != nil })

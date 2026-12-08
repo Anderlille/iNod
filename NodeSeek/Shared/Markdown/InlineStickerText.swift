@@ -29,7 +29,7 @@ struct InlineStickerText: View {
             let prepared: [RenderSegment] = segments.map { segment in
                 switch segment {
                 case .text(let value):
-                    let text = ForumText.attributed(value, baseURL: documentURL)
+                    let text = ForumText.attributed(value, baseURL: documentURL).withSeekLinkTint
                     return .text(Text(text), hasLinks: text.runs.contains { $0.link != nil })
                 case .sticker(let sticker): return .sticker(sticker)
                 }
@@ -51,7 +51,7 @@ struct InlineStickerText: View {
                 }
             }
         } else {
-            let text = ForumText.attributed(markdown, baseURL: documentURL)
+            let text = ForumText.attributed(markdown, baseURL: documentURL).withSeekLinkTint
             TextWithTrailingLabel(text: Text(text).font(font), label: trailingLabel,
                                   hasLinks: text.runs.contains { $0.link != nil })
                 .lineSpacing(lineSpacing)

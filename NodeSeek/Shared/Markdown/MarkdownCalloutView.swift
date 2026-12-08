@@ -54,7 +54,7 @@ struct MarkdownCalloutView<Embedded: View>: View {
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(callout.folding == .none ? callout.kind.tint : Color.seekButtonIcon)
                 .accessibilityHidden(true)
-            Text(ForumText.attributed(callout.title ?? callout.kind.defaultTitle, baseURL: documentURL))
+            Text(ForumText.attributed(callout.title ?? callout.kind.defaultTitle, baseURL: documentURL).withSeekLinkTint)
                 .font(.subheadline.weight(.semibold))
             Spacer(minLength: 0)
             if callout.folding != .none {

@@ -3,7 +3,7 @@ import Foundation
 public enum ForumText {
     private static let linkDetector = try? NSDataDetector(types:NSTextCheckingResult.CheckingType.link.rawValue)
     private static let referencePattern = try! NSRegularExpression(
-        pattern: #"(?<![A-Za-z0-9_@#])(?:@([\p{L}\p{N}_-]+)|#([0-9]+)(?![A-Za-z0-9_]|\.[0-9]))"#
+        pattern: #"(?<![A-Za-z0-9_@#＠])(?:[@＠]([\p{L}\p{N}_-]+)|#([0-9]+)(?![A-Za-z0-9_]|\.[0-9]))"#
     )
 
     public static func attributed(_ source: String,baseURL: URL = NodeSeekRoute.origin,markdown: Bool = true) -> AttributedString {

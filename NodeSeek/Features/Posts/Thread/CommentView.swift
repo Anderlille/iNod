@@ -85,6 +85,10 @@ struct CommentView: View {
                         .foregroundStyle(Color.seekInk)
                         .lineLimit(1)
                     if isAuthor { CommentBadge(title: "楼主", tint: .seekGreen) }
+                    ForEach(comment.poster.roleTitles.prefix(2), id: \.self) { title in
+                        CommentBadge(title: title, tint: .seekGreen)
+                    }
+                    MemberLevelBadge(userID: comment.poster.uid)
                 }
                 .frame(minHeight: 30)
                 .contentShape(Rectangle().inset(by: -7))

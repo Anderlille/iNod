@@ -36,7 +36,7 @@ struct PostPreview: View {
                             ForEach(visibleReplies) { reply in
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(reply.author).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                                    Text(ForumText.attributed(reply.snippet, baseURL: post.url)).font(.subheadline).foregroundStyle(Color.seekInk).lineLimit(3)
+                                    Text(ForumText.attributed(reply.snippet, baseURL: post.url).withSeekLinkTint).font(.subheadline).foregroundStyle(Color.seekInk).lineLimit(3)
                                 }
                             }
                         }

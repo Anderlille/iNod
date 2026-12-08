@@ -83,7 +83,8 @@ struct SelectableMarkdownText: UIViewRepresentable {
                     let intent = run.inlinePresentationIntent ?? []
                     var attributes: [NSAttributedString.Key: Any] = [
                         .font: font(for: intent, heading: paragraph.isHeading),
-                        .foregroundColor: UIColor.label,
+                        // An explicit colour keeps links green inside quotes and other secondary blocks.
+                        .foregroundColor: run.link != nil ? UIColor(Color.seekGreen) : UIColor.label,
                         .paragraphStyle: style
                     ]
                     if let link = run.link { attributes[.link] = link }
