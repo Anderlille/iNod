@@ -144,7 +144,7 @@ struct FeedView: View {
             }
         }
         .modifier(OptionalSystemRefresh(isEnabled: !SeekDevice.isPhone) { await load(reset: true, force: true) })
-        .menuRefreshable { await load(reset: true, force: true) }
+        .menuRefreshable { await refreshFromMenu() }
         .task(id: requestKey) { await load(reset: true) }
         .task(id: account.revision) { if !recommended { await categories.refresh() } }
         .task(id: openingNewPost) {
@@ -342,7 +342,7 @@ struct FeedView: View {
         }
         .modifier(PhonePullToRefresh(isRefreshing: isPullRefreshing, isAtTop: isAtTop,
                                      isPulling: $isPulling, pullDistance: $pullDistance) {
-            await refreshByPull()
+            await refreshFromMenu()
         })
         .gesture(TapGesture().onEnded { foldSearchIfEmpty() },
                  including: isSearchExpanded && !isSearch ? .all : .subviews)
@@ -376,8 +376,8 @@ struct FeedView: View {
         if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { closeSearch() }
     }
 
-    /// The iPhone's pull: the spinner above the first card stays up until the new page has arrived.
-    private func refreshByPull() async {
+    /// Keeps the fixed spinner above the cards until the new page has arrived.
+    private func refreshFromMenu() async {
         isPullRefreshing = true
         defer { isPullRefreshing = false }
         await load(reset: true, force: true)

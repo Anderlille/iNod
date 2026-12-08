@@ -15,7 +15,7 @@ struct InboxList<Item: Identifiable, LeadingContent: View, Row: View>: View {
     @Environment(AccountSession.self) private var account
     @State private var isRefreshing = false
     @State private var showsVerification = false
-    /// The iPhone's own pull to refresh, which keeps the list still while it loads.
+    /// Drives the spinner fixed above the list while the inbox reloads.
     @State private var isPullRefreshing = false
     @State private var isPulling = false
     @State private var pullDistance: CGFloat = 0
@@ -36,7 +36,7 @@ struct InboxList<Item: Identifiable, LeadingContent: View, Row: View>: View {
         }
         .background {
             if isSelected {
-                Color.clear.menuRefreshable { await reload() }
+                Color.clear.menuRefreshable { await refreshFromMenu() }
             }
         }
         .overlay {
@@ -103,12 +103,12 @@ struct InboxList<Item: Identifiable, LeadingContent: View, Row: View>: View {
         }
         .modifier(PhonePullToRefresh(isRefreshing: isPullRefreshing, isAtTop: isAtTop,
                                      isPulling: $isPulling, pullDistance: $pullDistance) {
-            await refreshByPull()
+            await refreshFromMenu()
         })
     }
 
-    /// The iPhone's pull: the badge above the first card stays up until the new list has arrived.
-    private func refreshByPull() async {
+    /// Keeps the spinner fixed above the list until the new rows have arrived.
+    private func refreshFromMenu() async {
         isPullRefreshing = true
         defer { isPullRefreshing = false }
         await reload()
