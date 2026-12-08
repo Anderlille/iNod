@@ -113,6 +113,9 @@ struct FeedView: View {
                     .toolbar(.hidden, for: .navigationBar)
             }
         }
+        // A stable canvas behind the branch switch: search results and the normal feed are different view
+        // trees, and without this the list's system background shows through for a frame at the bottom.
+        .background(Color.seekCanvas)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if isSearch {

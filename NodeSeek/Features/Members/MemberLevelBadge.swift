@@ -13,17 +13,32 @@ struct MemberLevelBadge: View {
     @State private var level: Int?
 
     var body: some View {
-        Group {
+        HStack(spacing: 0) {
             if let level {
                 CommentBadge(title: "Lv \(level)", symbol: .inkLevelBadge, tint: .blue)
+            } else {
+                // Keep a real (if empty) view here: an empty Group can be folded away, taking the task with it.
+                Color.clear.frame(width: 1, height: 1)
             }
         }
         .task(id: userID) {
             level = nil
             guard let userID else { return }
-            guard let profile: AccountProfile = try? await account.website.publicResource(.profile(userID)) else { return }
+
+            let fromProfile: Int? = {
+                guard let profile: AccountProfile = try? await account.website.publicResource(.profile(userID)) else { return nil }
+                return profile.level
+            }()
+            if let fromProfile {
+                level = fromProfile
+                return
+            }
+
+            // Some profiles omit the coin field; the member lookup returns it as `coin`.
+            guard let matches: MemberSearchResponse = try? await account.website.load(.memberSearch(String(userID))),
+                  let found = matches.memberList.first(where: { $0.id == userID }) else { return }
             guard !Task.isCancelled else { return }
-            level = profile.level
+            level = found.level
         }
     }
 }
