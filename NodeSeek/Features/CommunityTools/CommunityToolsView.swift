@@ -3,13 +3,10 @@ import NodeSeekClient
 import SwiftUI
 
 struct CommunityToolsView: View {
-    /// The official NS mail, which signs in with the reader's NodeSeek account.
-    static let officialMailURL = URL(string: "https://seek.li/")!
     @Environment(AccountSession.self) private var account
     @Environment(\.openAppDestination) private var openDestination
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var showsSignIn = false
-    @State private var browserURL: URL?
 
     var body: some View {
         List {
@@ -44,74 +41,6 @@ struct CommunityToolsView: View {
                 SeekSectionTitle(title: "社区")
             }
             .listRowBackground(Color.seekCard)
-
-            Section {
-                NavigationLink(value: AppDestination.networkQuality) {
-                    SeekRowLabel(title: "网络检测", symbol: .inkNetworkTest)
-                }
-                NavigationLink(value: AppDestination.deviceBenchmark) {
-                    SeekRowLabel(title: "本机性能", symbol: .inkBenchmark)
-                }
-            } header: {
-                SeekSectionTitle(title: "检测")
-            }
-
-            Section {
-                NavigationLink(value: AppDestination.directory(providers: true)) {
-                    SeekRowLabel(title: "合作商家", symbol: .inkMerchant)
-                }
-                NavigationLink(value: AppDestination.directory(providers: false)) {
-                    SeekRowLabel(title: "友情链接", symbol: .inkFriendLink)
-                }
-                Link(destination: URL(string: "https://rss.nodeseek.com")!) {
-                    SeekRowLabel(title: "RSS 订阅", symbol: .inkRss, opensExternally: true)
-                }
-                Link(destination: URL(string: "https://t.me/nodeseekc")!) {
-                    SeekRowLabel(title: "电报频道", symbol: .inkChannel, opensExternally: true)
-                }
-                Link(destination: URL(string: "https://t.me/nodeseekg")!) {
-                    SeekRowLabel(title: "电报群组", symbol: .inkTelegramGroup, opensExternally: true)
-                }
-            } header: {
-                SeekSectionTitle(title: "发现")
-            }
-
-            Section {
-                if SeekDevice.isPhone {
-                    Button {
-                        browserURL = CommunityToolsView.officialMailURL
-                    } label: {
-                        SettingsRowContent(
-                            title: "官方邮箱",
-                            subtitle: "在内嵌浏览器里登录 NS 邮箱",
-                            symbol: .inkWriteMail
-                        )
-                        .contentShape(.rect)
-                    }
-                    .buttonStyle(.seekRow)
-                    .accessibilityIdentifier("community-row-official-mail")
-                }
-                NavigationLink(value: AppDestination.siteArticle(path: "about", title: "关于本站")) {
-                    SeekRowLabel(title: "关于本站", symbol: .inkSiteAbout)
-                }
-                NavigationLink(value: AppDestination.siteArticle(path: "termsofservice", title: "隐私协议")) {
-                    SeekRowLabel(title: "隐私协议", symbol: .inkPrivacy)
-                }
-                NavigationLink(value: AppDestination.post(PostAddress("6797")!.summary, page: 1, floor: nil)) {
-                    SeekRowLabel(title: "商家申请规则", symbol: .inkMerchantRules)
-                }
-                NavigationLink(value: AppDestination.post(PostAddress("6800")!.summary, page: 1, floor: nil)) {
-                    SeekRowLabel(title: "Premium Provider", symbol: .inkPremiumProvider)
-                }
-                NavigationLink(value: AppDestination.post(PostAddress("361666")!.summary, page: 1, floor: nil)) {
-                    SeekRowLabel(title: "广告合作", symbol: .inkAdvertising)
-                }
-                Link(destination: URL(string: "https://t.me/nodeseek")!) {
-                    SeekRowLabel(title: "联系 NodeSeek", symbol: .inkContactSite, opensExternally: true)
-                }
-            } header: {
-                SeekSectionTitle(title: "NodeSeek")
-            }
         }
         .seekGroupedList()
         .contentMargins(.top, 12, for: .scrollContent)
@@ -122,7 +51,6 @@ struct CommunityToolsView: View {
         .sheet(isPresented: $showsSignIn) {
             SignInView()
         }
-        .inAppBrowser($browserURL)
     }
 
     private var communityFeaturedTiles: some View {
