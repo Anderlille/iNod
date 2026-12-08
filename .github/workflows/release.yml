@@ -27,11 +27,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Archive for iPhone and iPad
+      - name: Archive for iPhone
+        # The package is iPhone-only: an iPad runs it in compatibility mode rather than as a native iPad app.
         run: |
           xcodebuild -project NodeSeek.xcodeproj -scheme NodeSeek \
             -configuration Release -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/iNod.xcarchive" \
+            TARGETED_DEVICE_FAMILY=1 \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO archive
       - name: Archive for Mac
         # Apple silicon only launches signed code, so the Mac app gets an ad-hoc signature instead of none.
@@ -133,7 +135,7 @@ jobs:
             --title "iNod $TAG" --generate-notes --notes-file - <<'NOTES'
           ## 安装
 
-          - **iPhone 和 iPad**：下载 `.ipa`。它没有签名，安装前需要自行签名。
+          - **iPhone**：下载 `.ipa`。它没有签名，安装前需要自行签名。
           - **Mac**（macOS 26 或更新）：打开 `.dmg`，把 iNod 拖进「应用程序」。它没有经过 Apple 公证，第一次打开时 macOS 会拦下，请在 **系统设置 → 隐私与安全性** 底部点 **仍要打开**。
 
           `.sha256` 文件用于校验下载是否完整。

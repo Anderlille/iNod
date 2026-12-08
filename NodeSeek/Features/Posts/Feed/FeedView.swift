@@ -192,8 +192,13 @@ struct FeedView: View {
     private func openSearch() {
         withAnimation(searchAnimation) {
             isSearchExpanded = true
-        } completion: {
-            if isSearchExpanded { isSearchFocused = true }
+        }
+        // Ask for the keyboard on the next run loop, once the field is enabled, instead of waiting for
+        // the expand animation to finish.
+        Task { @MainActor in
+            await Task.yield()
+            guard isSearchExpanded else { return }
+            isSearchFocused = true
         }
     }
 
@@ -259,9 +264,11 @@ struct FeedView: View {
                             .listRowInsets(EdgeInsets(top: PostRow.listVerticalInset, leading: 16,
                                                       bottom: PostRow.listVerticalInset, trailing: 16))
                             if showsPinnedPosts {
-                                ForEach(pinnedPosts) { post in
-                                    postRow(post)
-                                }
+                                // Opened, the pinned posts swipe sideways from one to the next.
+                                PinnedPostCarousel(posts: pinnedPosts, card: postButton)
+                                    .id(loadedKey)
+                                    .listRowSeparator(.hidden)
+                                    .listRowInsets(EdgeInsets())
                             }
                         }
                     } else if pinnedPosts.count > 1 {

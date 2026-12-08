@@ -48,61 +48,17 @@ struct PhonePullToRefresh: ViewModifier {
                 }
                 .overlay(alignment: .top) {
                     if isRefreshing || (isPulling && pullDistance > Self.triggerDistance) {
-                        SeekRefreshBadge()
-                            // The disc sits half over the bar above, the way the reader's reference does.
-                            .offset(y: -6)
+                        // The system's own activity indicator, at its small size.
+                        ProgressView()
+                            .controlSize(.small)
+                            .padding(.top, 8)
+                            .transition(.opacity)
                     }
                 }
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: isRefreshing)
         } else {
             content
         }
-    }
-}
-
-/// The refresh badge above the first card: a small dark disc holding the green spinner.
-struct SeekRefreshBadge: View {
-    var body: some View {
-        SeekSpinner(diameter: 12)
-            .frame(width: 32, height: 32)
-            // A black-tinted glass disc reads the same over a dark and a light page.
-            .glassEffect(.clear.tint(.black), in: .circle)
-            .transition(.opacity)
-    }
-}
-
-/// The classic twelve-spoke spinner, drawn in the app's green.
-struct SeekSpinner: View {
-    /// The width of the whole spinner, spokes included.
-    var diameter: CGFloat = 22
-    private static let spokes = 12
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        TimelineView(.animation(paused: reduceMotion)) { timeline in
-            let phase = reduceMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1)
-            ZStack {
-                ForEach(0..<Self.spokes, id: \.self) { index in
-                    Capsule()
-                        .foregroundStyle(Color.seekGreen)
-                        .frame(width: 2.5, height: 6)
-                        .offset(y: -7)
-                        .rotationEffect(.degrees(Double(index) / Double(Self.spokes) * 360))
-                        .opacity(opacity(for: index, phase: phase))
-                }
-            }
-            // Drawn at 22 points, then scaled, so the spokes keep their proportions at any size.
-            .scaleEffect(diameter / 22)
-        }
-        .frame(width: diameter, height: diameter)
-        .accessibilityHidden(true)
-    }
-
-    /// Each spoke fades along the circle, so the brightest one chases the rest.
-    private func opacity(for index: Int, phase: Double) -> Double {
-        let position = Double(index) / Double(Self.spokes) - phase
-        let normalized = position - position.rounded(.down)
-        return 0.15 + 0.85 * normalized
     }
 }
 

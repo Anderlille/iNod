@@ -129,8 +129,10 @@ struct NotificationsView: View {
                         }
                     }
                     .padding(.horizontal, 12)
-                    .frame(maxWidth: .infinity, minHeight: 36)
+                    // A full-height, full-width hit area, so the tab is easy to hit with a thumb.
+                    .frame(maxWidth: .infinity, minHeight: 44)
                     .background(isSelected ? Color.seekCard : .clear, in: .capsule)
+                    .contentShape(.rect)
                 }
                 .buttonStyle(.seekRow)
                 .accessibilityAddTraits(isSelected ? .isSelected : [])

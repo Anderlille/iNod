@@ -72,7 +72,7 @@ struct ConversationTimeline: View {
                     }
                     let time = date.map { Text($0, format: .dateTime.hour().minute()) } ?? Text(verbatim: message.createdAt)
                     MessageBubble(content: message.content, isMarkdown: message.isMarkdown, identifier: "message-\(message.id)",
-                                  own: message.senderID == userID, label: message.createdAt.isEmpty ? nil : time,
+                                  own: message.senderID == userID, label: caption(time, for: message, at: index),
                                   joinsPrevious: joinsPrevious, joinsNext: joinsNext)
                         .modifier(phoneMessageMenu(text: message.content))
                         .onScrollVisibilityChange(threshold: 0.01) { visible in
@@ -80,20 +80,20 @@ struct ConversationTimeline: View {
                         }
                         .onDisappear { visibilityChanged(message.id, false) }
                         .padding(.top, joinsPrevious ? 2 : (index == 0 ? 0 : 6))
-                    if SeekDevice.isPhone, showsReadState(for: message, at: index) {
-                        Text(message.viewed ? "已读" : "未读")
-                            .font(.caption2)
-                            .foregroundStyle(message.viewed ? Color.secondary : Color.seekGreen)
-                            .frame(maxWidth: .infinity, alignment: message.senderID == userID ? .trailing : .leading)
-                            .padding(.trailing, message.senderID == userID ? 52 : 0)
-                            .padding(.leading, message.senderID == userID ? 0 : 52)
-                            .padding(.top, 2)
-                            .accessibilityLabel(Text(message.viewed ? "已读" : "未读"))
-                    }
                 }
                 .id(message.id)
             }
         }
+    }
+
+    /// The bubble's own trailing caption: the time, and on an iPhone the read state beside it.
+    private func caption(_ time: Text, for message: DirectMessage, at index: Int) -> Text? {
+        let readState: Text? = SeekDevice.isPhone && showsReadState(for: message, at: index)
+            ? (message.viewed ? Text(" 已读") : Text(" 未读").foregroundStyle(Color.seekGreen))
+            : nil
+        if message.createdAt.isEmpty { return readState }
+        guard let readState else { return time }
+        return time + readState
     }
 
     /// The read state belongs under the last message of a run, so a burst of messages shows it once.

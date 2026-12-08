@@ -34,18 +34,21 @@ struct MarkdownCodeBlock: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { availableWidth = $0 }
     }
 
-    /// Shrinks the font until the longest line fits the block, so a wide report fills the card the way an image does.
+    /// Shrinks the font until the widest line fits the block, so a wide report fills the card the way an image does.
     private static func fittedFontSize(for text: String, available: CGFloat, base: CGFloat) -> CGFloat {
         let usable = available - 2 * horizontalPadding
         guard usable > 0 else { return base }
         // Measure what the reader sees, without the escape codes that colour it.
         let plain = ANSIText.parse(text).map(\.text).joined()
-        let longest = plain.components(separatedBy: "\n").max { $0.count < $1.count } ?? ""
-        guard !longest.isEmpty else { return base }
         let font = UIFont.monospacedSystemFont(ofSize: base, weight: .regular)
-        let width = (longest as NSString).size(withAttributes: [.font: font]).width
-        guard width > usable else { return base }
-        return max(minimumFontSize, base * usable / width)
+        // Every line is measured: the widest one decides the size, and a line of wide characters can
+        // outgrow a longer line of narrow ones.
+        var widest: CGFloat = 0
+        for line in plain.components(separatedBy: "\n") {
+            widest = max(widest, (line as NSString).size(withAttributes: [.font: font]).width)
+        }
+        guard widest > usable else { return base }
+        return max(minimumFontSize, base * usable / widest)
     }
 
     private static func attributed(_ text: String, size: CGFloat) -> AttributedString {
