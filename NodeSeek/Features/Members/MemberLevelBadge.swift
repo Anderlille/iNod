@@ -25,10 +25,12 @@ struct MemberLevelBadge: View {
             level = nil
             guard let userID else { return }
 
-            let fromProfile: Int? = {
-                guard let profile: AccountProfile = try? await account.website.publicResource(.profile(userID)) else { return nil }
-                return profile.level
-            }()
+            let fromProfile: Int?
+            if let profile: AccountProfile = try? await account.website.publicResource(.profile(userID)) {
+                fromProfile = profile.level
+            } else {
+                fromProfile = nil
+            }
             if let fromProfile {
                 level = fromProfile
                 return
