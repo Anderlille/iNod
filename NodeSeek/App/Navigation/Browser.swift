@@ -39,7 +39,8 @@ enum SafariBrowser {
         let browser = SFSafariViewController(url: url, configuration: configuration)
         browser.dismissButtonStyle = .done
         browser.preferredControlTintColor = UIColor(Color.seekGreen)
-        browser.modalPresentationStyle = .fullScreen
+        // A card the reader can drag down to dismiss, with Safari's own collapsing bars, instead of a full-page takeover.
+        browser.modalPresentationStyle = .pageSheet
 
         let presenter = Presenter(onFinish: onFinish)
         browser.delegate = presenter
