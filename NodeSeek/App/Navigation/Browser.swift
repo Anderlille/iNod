@@ -73,9 +73,12 @@ enum SafariBrowser {
 
         func safariViewControllerDidFinish(_ controller: SFSafariViewController) {
             // Safari calls this on the main thread, which the delegate protocol does not say in its signature.
+            // Copy the callback first: capturing `self` inside the isolated closure would send this non-Sendable
+            // presenter across the actor boundary.
+            let finish = onFinish
             MainActor.assumeIsolated {
                 SafariBrowser.finish(controller)
-                onFinish()
+                finish()
             }
         }
     }
