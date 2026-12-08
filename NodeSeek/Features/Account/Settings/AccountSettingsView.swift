@@ -1,7 +1,6 @@
 import NodeSeekCore
 import NodeSeekClient
 import SwiftUI
-import UIKit
 
 struct AccountSettingsView: View {
     let userID: Int
@@ -12,7 +11,6 @@ struct AccountSettingsView: View {
     @AppStorage("showsBlockedContent") private var showsBlocked = false
     @State private var confirmsSignOut = false
     @State private var showsSwitchAccount = false
-    @State private var copiedZoomDiagnostics = false
     @State private var showsError = false
     @State private var error = ""
 
@@ -192,24 +190,6 @@ struct AccountSettingsView: View {
                 .settingsRowStyle(alignSeparator: false)
             } header: {
                 SeekSectionTitle(title: "外观与显示")
-            }
-
-            Section {
-                Button {
-                    UIPasteboard.general.string = ZoomDiagnosticLog.text
-                    copiedZoomDiagnostics = true
-                } label: {
-                    SettingsRowContent(
-                        title: copiedZoomDiagnostics ? "已复制 Zoom 诊断" : "复制 Zoom 诊断",
-                        subtitle: "复现后不要退出 App；日志仅包含转场状态",
-                        symbol: .inkCopyLink
-                    )
-                }
-                .buttonStyle(.seekRow)
-                .accessibilityIdentifier("settings-copy-zoom-diagnostics")
-                .settingsRowStyle(alignSeparator: false)
-            } header: {
-                SeekSectionTitle(title: "临时诊断")
             }
 
             Section {
