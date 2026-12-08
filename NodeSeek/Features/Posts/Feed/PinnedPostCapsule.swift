@@ -25,7 +25,7 @@ struct PinnedPostCapsule: View {
                 PinnedChevron(isExpanded: isExpanded)
             }
             .padding(.horizontal, 12)
-            .frame(minHeight: 30)
+            .frame(minHeight: 20)
             .frame(maxWidth: .infinity)
             // The bar reads as one card with the posts below it, in both appearances.
             .background(Color.seekCard, in: .rect(cornerRadius: 14))
