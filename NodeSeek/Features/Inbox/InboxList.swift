@@ -22,6 +22,44 @@ struct InboxList<Item: Identifiable, LeadingContent: View, Row: View>: View {
     @State private var isAtTop = true
 
     var body: some View {
+        Group {
+            // An iPhone draws its own pull to refresh, so the system control must stay off it.
+            if SeekDevice.isPhone {
+                list
+            } else {
+                list.refreshable {
+                    isRefreshing = true
+                    defer { isRefreshing = false }
+                    await reload()
+                }
+            }
+        }
+        .background {
+            if isSelected {
+                Color.clear.menuRefreshable { await reload() }
+            }
+        }
+        .overlay {
+            if items?.isEmpty != false, !isRefreshing {
+                if let error {
+                    LoadFailureView(failure: error, isRetrying: isBusy,
+                                    offersWebsite: account.website.needsWebsite || account.signInStatus == .signedOut,
+                                    retry: { Task { await reload() } }, verify: { showsVerification = true })
+                } else if items == nil || isBusy {
+                    ProgressView().accessibilityLabel("正在加载")
+                } else {
+                    ContentUnavailableView(emptyTitle, image: emptySymbol)
+                        .allowsHitTesting(false)
+                }
+            }
+        }
+        .sheet(isPresented: $showsVerification, onDismiss: { Task { await reload() } }) {
+            WebsiteView(initialURL: NodeSeekRoute.home.url)
+        }
+    }
+
+    /// The list itself, without the refresh control that differs by device.
+    private var list: some View {
         List {
             leadingContent
             if let items, !items.isEmpty {
@@ -57,11 +95,6 @@ struct InboxList<Item: Identifiable, LeadingContent: View, Row: View>: View {
         .scrollContentBackground(.hidden)
         .scrollEdgeEffectStyle(.soft, for: .top)
         .readableContentMargins()
-        .modifier(OptionalSystemRefresh(isEnabled: !SeekDevice.isPhone) {
-            isRefreshing = true
-            defer { isRefreshing = false }
-            await reload()
-        })
         .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y <= 1 } action: { _, atTop in
             isAtTop = atTop
         }
@@ -69,28 +102,6 @@ struct InboxList<Item: Identifiable, LeadingContent: View, Row: View>: View {
                                      isPulling: $isPulling, pullDistance: $pullDistance) {
             await refreshByPull()
         })
-        .background {
-            if isSelected {
-                Color.clear.menuRefreshable { await reload() }
-            }
-        }
-        .overlay {
-            if items?.isEmpty != false, !isRefreshing {
-                if let error {
-                    LoadFailureView(failure: error, isRetrying: isBusy,
-                                    offersWebsite: account.website.needsWebsite || account.signInStatus == .signedOut,
-                                    retry: { Task { await reload() } }, verify: { showsVerification = true })
-                } else if items == nil || isBusy {
-                    ProgressView().accessibilityLabel("正在加载")
-                } else {
-                    ContentUnavailableView(emptyTitle, image: emptySymbol)
-                        .allowsHitTesting(false)
-                }
-            }
-        }
-        .sheet(isPresented: $showsVerification, onDismiss: { Task { await reload() } }) {
-            WebsiteView(initialURL: NodeSeekRoute.home.url)
-        }
     }
 
     /// The iPhone's pull: the badge above the first card stays up until the new list has arrived.
