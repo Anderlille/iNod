@@ -25,7 +25,6 @@ private struct PushedTabBarVisibility: ViewModifier {
 struct ForumNavigationStack<Content: View>: View {
     var path: Binding<NavigationPath>? = nil
     var restoresTabBarDuringZoom = false
-    var usesInterruptibleZoom = false
     var onOpenRootPost: ((PostSummary) -> Void)? = nil
     @ViewBuilder let content: () -> Content
     @Environment(AccountSession.self) private var account
@@ -82,17 +81,10 @@ struct ForumNavigationStack<Content: View>: View {
         .environment(\.openMemberDestination, MemberNavigationAction { activePath.wrappedValue.append($0) })
         .environment(\.openAccountPost, AccountPostNavigationAction { activePath.wrappedValue.append($0) })
         .environment(\.openPost, PostNavigationAction { post in
-            if activePath.wrappedValue.isEmpty {
-                if usesInterruptibleZoom, let onOpenRootPost {
-                    onOpenRootPost(post)
-                    return
-                }
-                onOpenRootPost?(post)
-            }
+            if activePath.wrappedValue.isEmpty { onOpenRootPost?(post) }
             activePath.wrappedValue.append(post)
         })
         .environment(\.postTransitionNamespace, postTransition)
-        .environment(\.usesInterruptibleZoom, usesInterruptibleZoom)
         .environment(\.openAccountDestination, AccountNavigationAction { activePath.wrappedValue.append($0) })
         .environment(\.openAppDestination, AppNavigationAction { activePath.wrappedValue.append($0) })
         .environment(\.openURL,OpenURLAction { url in

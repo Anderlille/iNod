@@ -8,16 +8,10 @@ struct CommunityRootView: View {
     @Environment(AccountSession.self) private var account
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.tabBarPlacement) private var tabPlacement
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.pageRefresh) private var pageRefresh
     let sharedTabRow: ReaderTabRow?
     let scrollToTopRequest: UUID
     @Binding var showsTopTabs: Bool
     @State private var selectedPost: PostSummary?
-    @State private var zoomPost: PostSummary?
-    @State private var zoomSourceAnchors: [Int: Anchor<CGRect>] = [:]
-    @State private var zoomReaderPath = NavigationPath()
     @State private var detailPath = NavigationPath()
     @State private var compactPath = NavigationPath()
     @State private var hasHinge = false
@@ -36,8 +30,6 @@ struct CommunityRootView: View {
         community
             .onChange(of: account.user?.id) { previous, current in
                 if previous != nil, previous != current {
-                    zoomPost = nil
-                    zoomReaderPath = NavigationPath()
                     select(nil)
                     compactPath = NavigationPath()
                 }
@@ -154,70 +146,19 @@ struct CommunityRootView: View {
     }
 
     private var compactLayout: some View {
-        GeometryReader { proxy in
-            ForumNavigationStack(
-                path: $compactPath,
-                restoresTabBarDuringZoom: true,
-                usesInterruptibleZoom: true,
-                onOpenRootPost: { post in
-                    selectedPost = post
-                    if validZoomSourceFrame(for: post, in: proxy) != nil {
-                        zoomReaderPath = NavigationPath()
-                        zoomPost = post
-                    } else {
-                        // Redirects and other non-card opens retain the original navigation path.
-                        compactPath.append(post)
-                    }
-                }
-            ) {
-                FeedView(scrollToTopRequest: scrollToTopRequest)
-            }
-            // A canvas-coloured backstop behind the compact feed, so no system background can show through.
-            .background(Color.seekCanvas)
-            .onPreferenceChange(ZoomCardSourcePreferenceKey.self) { zoomSourceAnchors = $0 }
-            .background {
-                InterruptibleZoomPresenter(
-                    presentationID: zoomPost?.id,
-                    sourceFrame: zoomSourceFrame(in: proxy),
-                    allowsDismissalGestures: zoomReaderPath.isEmpty,
-                    onDismiss: {
-                        zoomPost = nil
-                        zoomReaderPath = NavigationPath()
-                    }
-                ) { close in
-                    if let zoomPost {
-                        ForumNavigationStack(path: $zoomReaderPath) {
-                            ThreadView(post: zoomPost, usesZoomTransition: true,
-                                       interruptibleZoomDismiss: close)
-                        }
-                        .environment(account)
-                        .environment(\.pageRefresh, pageRefresh)
-                        .dynamicTypeSize(dynamicTypeSize)
-                        .preferredColorScheme(colorScheme)
-                    } else {
-                        EmptyView()
-                    }
-                }
-            }
+        ForumNavigationStack(
+            path: $compactPath,
+            restoresTabBarDuringZoom: true,
+            onOpenRootPost: { selectedPost = $0 }
+        ) {
+            FeedView(scrollToTopRequest: scrollToTopRequest)
         }
-    }
-
-    private func validZoomSourceFrame(for post: PostSummary, in proxy: GeometryProxy) -> CGRect? {
-        guard let anchor = zoomSourceAnchors[post.id] else { return nil }
-        let frame = proxy[anchor]
-        return frame.width > 1 && frame.height > 1 ? frame : nil
-    }
-
-    private func zoomSourceFrame(in proxy: GeometryProxy) -> CGRect {
-        if let zoomPost, let frame = validZoomSourceFrame(for: zoomPost, in: proxy) { return frame }
-        return CGRect(x: 16, y: max(0, proxy.size.height / 2 - 80),
-                      width: max(1, proxy.size.width - 32), height: 160)
+        // A canvas-coloured backstop behind the compact feed, so no system background can show through.
+        .background(Color.seekCanvas)
     }
 
     private func syncPresentationMode(isSplit: Bool) {
         if isSplit {
-            zoomPost = nil
-            zoomReaderPath = NavigationPath()
             compactPath = NavigationPath()
         } else {
             detailPath = NavigationPath()

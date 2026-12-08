@@ -11,16 +11,6 @@ extension EnvironmentValues {
     @Entry var openPost = PostNavigationAction { _ in }
     /// Namespace the navigation stack zooms posts from; nil outside a `ForumNavigationStack`.
     @Entry var postTransitionNamespace: Namespace.ID? = nil
-    /// The compact home uses its own interruptible reader instead of the system zoom transition.
-    @Entry var usesInterruptibleZoom = false
-}
-
-struct ZoomCardSourcePreferenceKey: PreferenceKey {
-    static var defaultValue: [Int: Anchor<CGRect>] { [:] }
-
-    static func reduce(value: inout [Int: Anchor<CGRect>], nextValue: () -> [Int: Anchor<CGRect>]) {
-        value.merge(nextValue()) { _, new in new }
-    }
 }
 
 extension View {
@@ -33,17 +23,10 @@ extension View {
 private struct PostTransitionSource: ViewModifier {
     let id: Int
     @Environment(\.postTransitionNamespace) private var namespace
-    @Environment(\.usesInterruptibleZoom) private var usesInterruptibleZoom
 
     func body(content: Content) -> some View {
         if let namespace {
-            content
-                .matchedTransitionSource(id: id, in: namespace) { $0.clipShape(.rect(cornerRadius: PostRow.cornerRadius)) }
-                .anchorPreference(key: ZoomCardSourcePreferenceKey.self, value: .bounds) {
-                    usesInterruptibleZoom ? [id: $0] : [:]
-                }
-        } else if usesInterruptibleZoom {
-            content.anchorPreference(key: ZoomCardSourcePreferenceKey.self, value: .bounds) { [id: $0] }
+            content.matchedTransitionSource(id: id, in: namespace) { $0.clipShape(.rect(cornerRadius: PostRow.cornerRadius)) }
         } else {
             content
         }

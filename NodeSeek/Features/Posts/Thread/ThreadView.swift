@@ -16,7 +16,6 @@ struct ThreadView: View {
     private let presentation: ThreadPresentation
     private let sharedTabRow: ReaderTabRow?
     private let onClose: (() -> Void)?
-    private let interruptibleZoomDismiss: (() -> Void)?
     @Environment(AccountSession.self) private var account
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.dismiss) private var dismiss
@@ -87,14 +86,12 @@ struct ThreadView: View {
         usesZoomTransition: Bool = false,
         presentation: ThreadPresentation? = nil,
         sharedTabRow: ReaderTabRow? = nil,
-        onClose: (() -> Void)? = nil,
-        interruptibleZoomDismiss: (() -> Void)? = nil
+        onClose: (() -> Void)? = nil
     ) {
         self.post = post
         self.sharedTabRow = sharedTabRow
         self.presentation = presentation ?? (usesZoomTransition ? .zoom : .pushed)
         self.onClose = onClose
-        self.interruptibleZoomDismiss = interruptibleZoomDismiss
         _page = State(initialValue: max(1, initialPage))
         _requestedFloor = State(initialValue: initialFloor)
     }
@@ -240,10 +237,7 @@ struct ThreadView: View {
                 GlassEffectContainer(spacing: 8) {
                     HStack(spacing: 8) {
                         if presentation == .zoom {
-                            ThreadBackButton {
-                                if let interruptibleZoomDismiss { interruptibleZoomDismiss() }
-                                else { dismiss() }
-                            }
+                            ThreadBackButton { dismiss() }
                             .frame(width: 44, height: 44)
                             .glassEffect(.regular.interactive(), in: .circle)
                         }
