@@ -44,10 +44,11 @@ struct FeedTabBarTransition: UIViewControllerRepresentable {
 
             let animatesBar = animated && !UIAccessibility.isReduceMotionEnabled
             if !hidesBar && transition.isInteractive {
-                // Reveal the tab bar as the card shrinks away after the gesture commits.
-                transition.notifyWhenInteractionChanges { [weak tabs] context in
+                // Keep the bar hidden during the gesture, but don't start a separate bar animation
+                // while the zoom transition is finishing. A cancelled swipe keeps the reader hidden state.
+                transition.animate(alongsideTransition: nil) { [weak tabs] context in
                     guard !context.isCancelled, let tabs, tabs.isTabBarHidden else { return }
-                    tabs.setTabBarHidden(false, animated: animatesBar)
+                    tabs.setTabBarHidden(false, animated: false)
                 }
             } else if tabs.isTabBarHidden != hidesBar {
                 tabs.setTabBarHidden(hidesBar, animated: animatesBar)
