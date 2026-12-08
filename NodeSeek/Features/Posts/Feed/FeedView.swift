@@ -210,8 +210,14 @@ struct FeedView: View {
     private func closeSearch() {
         isSearchFocused = false
         withAnimation(searchAnimation) { isSearchExpanded = false }
-        query = ""
-        submittedQuery = ""
+        // Let the keyboard finish going away before replacing the result list with the feed.
+        // Doing both at once briefly exposes the system table background at the bottom.
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(320))
+            guard !isSearchExpanded else { return }
+            query = ""
+            submittedQuery = ""
+        }
     }
 
     private var googleURL: URL? {
