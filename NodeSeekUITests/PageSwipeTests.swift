@@ -24,23 +24,30 @@ final class PageSwipeTests: XCTestCase {
     func testSwipingAcrossInboxSwitchesBetweenNoticesAndMessages() {
         continueAfterFailure = false
         let app = openInbox()
-        let emptyNotices = app.staticTexts["暂无互动通知"]
-        XCTAssertTrue(emptyNotices.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        let messagesSearch = app.textFields["搜索私聊或找人"]
+        XCTAssertTrue(messagesSearch.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        let messages = app.buttons["私聊"]
+        let activity = app.buttons["互动"]
+        XCTAssertTrue(messages.isSelected)
+        XCTAssertLessThan(messages.frame.maxX, activity.frame.minX)
+        XCTAssertEqual(app.staticTexts["通知"].firstMatch.frame.minX, messages.frame.minX, accuracy: 2)
 
         app.swipeLeft()
-        let messagesSearch = app.textFields["搜索私聊或找人"]
-        let openedMessages = messagesSearch.wait(for: \.isHittable, toEqual: true, timeout: 5)
-        capture(app, named: "inbox-swipe")
-        XCTAssertTrue(openedMessages)
+        let emptyNotices = app.staticTexts["暂无互动通知"]
+        XCTAssertTrue(emptyNotices.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertTrue(activity.isSelected)
+        capture(app, named: "activity-empty")
 
         app.swipeRight()
-        XCTAssertTrue(emptyNotices.wait(for: \.isHittable, toEqual: true, timeout: 5))
-        capture(app, named: "activity-empty")
+        XCTAssertTrue(messagesSearch.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertTrue(messages.isSelected)
+        capture(app, named: "inbox-swipe")
     }
 
-    func testShortAndLongSwipesOnUnreadNoticeDoDifferentActions() {
+    func testSwipeLeftOnUnreadNoticeShowsActionAndSwipeRightOpensMessages() {
         continueAfterFailure = false
         let app = openInbox(showsUnreadNotice: true)
+        app.buttons["互动"].tap()
         let row = app.cells.containing(.staticText, identifier: ForumFixture.threadTitle).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         capture(app, named: "unread-inbox")
@@ -54,9 +61,10 @@ final class PageSwipeTests: XCTestCase {
         XCTAssertFalse(messagesSearch.isHittable)
         XCTAssertTrue(app.buttons["互动"].isSelected)
 
+        let close = row.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.5))
+        close.press(forDuration: 0.05, thenDragTo: close.withOffset(CGVector(dx: 85, dy: 0)))
+        XCTAssertTrue(markAsRead.waitForNonExistence(timeout: 5))
         row.swipeRight()
-        XCTAssertFalse(markAsRead.exists)
-        row.swipeLeft()
         XCTAssertTrue(messagesSearch.wait(for: \.isHittable, toEqual: true, timeout: 5))
     }
 
@@ -67,7 +75,8 @@ final class PageSwipeTests: XCTestCase {
         let activity = app.buttons["互动"]
         let messages = app.buttons["私聊"]
         XCTAssertTrue(activity.waitForExistence(timeout: 5))
-        XCTAssertTrue(activity.isSelected)
+        XCTAssertTrue(messages.isSelected)
+        activity.tap()
         XCTAssertTrue(messages.isHittable)
         let notice = app.cells.containing(.staticText, identifier: ForumFixture.threadTitle).firstMatch
         XCTAssertTrue(notice.wait(for: \.isHittable, toEqual: true, timeout: 5))

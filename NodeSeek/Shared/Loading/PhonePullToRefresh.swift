@@ -11,14 +11,13 @@ struct PhonePullToRefresh: ViewModifier {
     let action: () async -> Void
     /// Distance from the top of the list to the indicator; the feed moves it below the pinned bar.
     var indicatorOffset: CGFloat = 8
-    var compactIndicator = false
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @GestureState private var dragActive = false
     @State private var drag = PullDrag()
 
     private struct PullDrag {
         var ignored = false
+        var ownsPull = false
         var blocked = false
         var distance: CGFloat = 0
 
@@ -26,6 +25,12 @@ struct PhonePullToRefresh: ViewModifier {
             // A scroll that reaches the top must stay a scroll until the next touch.
             guard !ignored else { return }
             blocked = blocked || refreshing
+            // Reversing changes progress, never ownership. Only lift-off or cancellation
+            // can hand the scroll view back to the next gesture.
+            if ownsPull {
+                distance = max(0, translation.height)
+                return
+            }
             if !atTop {
                 ignored = true
                 distance = 0
@@ -37,6 +42,7 @@ struct PhonePullToRefresh: ViewModifier {
                 distance = 0
                 return
             }
+            ownsPull = true
             distance = translation.height
         }
     }
@@ -57,7 +63,7 @@ struct PhonePullToRefresh: ViewModifier {
         if SeekDevice.isPhone {
             content
                 // Freeze the list while the gesture owns the pull, so no row is dragged down.
-                .scrollDisabled(isAtTop && drag.distance > 0)
+                .scrollDisabled(drag.ownsPull || (isRefreshing && isAtTop))
                 .sensoryFeedback(trigger: isArmed) { wasArmed, armed in
                     // One tap only, at the moment the pull becomes long enough to refresh.
                     armed && !wasArmed ? .impact(weight: .light, intensity: 0.7) : nil
@@ -84,15 +90,11 @@ struct PhonePullToRefresh: ViewModifier {
                     // The knob is pinned here; only its angle and opacity change during the pull.
                     if isAtTop && (isRefreshing || (!drag.blocked && drag.distance > 16)) {
                         SeekRefreshBadge(progress: isRefreshing ? 1 : pullProgress, isRefreshing: isRefreshing)
-                            // Fit the 12 pt gap and the first card's padding, even in compact mode.
-                            .scaleEffect(compactIndicator ? 18 / SeekRefreshBadge.diameter : 1, anchor: .top)
                             .padding(.top, indicatorOffset)
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
-                            .transition(.opacity)
                     }
                 }
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: isRefreshing)
         } else {
             content
         }

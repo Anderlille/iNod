@@ -146,9 +146,8 @@ public actor ForumImageLoader {
         try await ImageWorkLimiter.load(prioritized: prioritized) { [session] in
             try await Self.imageData(for: key.url, session: session)
         } decode: { data in
-            if let image = Self.decodeRaster(data, maxPixels: key.size.maxPixels) { return image }
-            // ImageIO reads no vector image, so an SVG is drawn by WebKit instead.
             if Self.looksLikeSVG(data) { return try await Self.rasterizeSVG(data, maxPixels: key.size.maxPixels) }
+            if let image = Self.decodeRaster(data, maxPixels: key.size.maxPixels) { return image }
             throw SiteError.message("图片暂时无法加载，请重试。")
         }
     }
@@ -165,9 +164,9 @@ public actor ForumImageLoader {
 
     /// Whether the bytes start an SVG document, allowing a byte order mark, an XML declaration or comments.
     private static func looksLikeSVG(_ data: Data) -> Bool {
-        guard let head = String(data: data.prefix(2048), encoding: .utf8) else { return false }
-        let lowered = head.lowercased()
-        return lowered.contains("<svg")
+        let head = String(decoding: data.prefix(2048), as: UTF8.self)
+            .trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "\u{FEFF}")))
+        return head.hasPrefix("<") && head.lowercased().contains("<svg")
     }
 
     /// Draws an SVG with WebKit and returns the picture at the requested size.
@@ -176,6 +175,7 @@ public actor ForumImageLoader {
         let svg = String(decoding: data, as: UTF8.self)
         let html = """
         <!doctype html><html><head><meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
         <style>html,body{margin:0;padding:0;background:transparent;overflow:visible}svg{display:block;max-width:none}</style>
         </head><body>\(svg)</body></html>
         """
@@ -192,17 +192,34 @@ public actor ForumImageLoader {
             webView.loadHTMLString(html, baseURL: nil)
         }
         // The drawing's own size decides the canvas, so a wide banner and a square icon both keep their shape.
-        let measured: Any? = try? await webView.evaluateJavaScript("""
-        (() => { const s = document.querySelector('svg'); if (!s) return null; const r = s.getBoundingClientRect();
-        return [r.width, r.height]; })()
+        let measured = try await webView.evaluateJavaScript("""
+        (() => {
+            const s = document.querySelector('svg');
+            if (!s) return null;
+            const r = s.getBoundingClientRect(), v = s.viewBox.baseVal;
+            const flexible = name => !s.getAttribute(name) || /%$|^auto$/.test(s.getAttribute(name));
+            let w = r.width, h = r.height;
+            if (v.width > 0 && v.height > 0) {
+                if (flexible('height')) h = w * v.height / v.width;
+                else if (flexible('width')) w = h * v.width / v.height;
+            }
+            if (!(w > 0 && h > 0)) return null;
+            // Freeze the measured CSS geometry before changing the viewport. Scale the entire
+            // drawing, including fixed-size foreignObjects, instead of cropping a smaller rect.
+            const scale = Math.min(1, \(maxPixels) / Math.max(w, h));
+            s.style.width = w + 'px';
+            s.style.height = h + 'px';
+            s.style.transformOrigin = '0 0';
+            s.style.transform = 'scale(' + scale + ')';
+            return [w * scale, h * scale];
+        })()
         """)
-        var size = CGSize(width: 320, height: 320)
-        if let measured, let values = measured as? [Double], values.count == 2, values[0] > 0, values[1] > 0 {
-            size = CGSize(width: values[0], height: values[1])
+        guard let values = measured as? [NSNumber], values.count == 2,
+              values.allSatisfy({ $0.doubleValue > 0 && $0.doubleValue.isFinite }) else {
+            throw SiteError.invalidResponse
         }
-        let scale = min(1, CGFloat(maxPixels) / max(size.width, size.height))
-        let canvas = CGSize(width: max(1, (size.width * scale).rounded()),
-                            height: max(1, (size.height * scale).rounded()))
+        let canvas = CGSize(width: max(1, values[0].doubleValue.rounded()),
+                            height: max(1, values[1].doubleValue.rounded()))
         webView.frame = CGRect(origin: .zero, size: canvas)
         let configuration = WKSnapshotConfiguration()
         configuration.rect = webView.bounds

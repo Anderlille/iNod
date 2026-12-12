@@ -1,5 +1,13 @@
 import SwiftUI
 
+struct FeedSearchBounds: PreferenceKey {
+    static var defaultValue: Anchor<CGRect>? { nil }
+
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = nextValue() ?? value
+    }
+}
+
 struct FeedSearchBar: View {
     @Binding var query: String
     let isExpanded: Bool
@@ -47,5 +55,6 @@ struct FeedSearchBar: View {
                 .transition(.identity)
             }
         }
+        .anchorPreference(key: FeedSearchBounds.self, value: .bounds) { $0 }
     }
 }

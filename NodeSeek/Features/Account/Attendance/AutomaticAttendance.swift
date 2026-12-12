@@ -47,8 +47,8 @@ struct AutomaticAttendance: ViewModifier {
                     }
                     let receipt = try await account.attendance.signIn(account: account, userID: userID,
                                                                       mode: mode, automatic: true)
-                    let title = receipt.alreadySigned ? "今日已签到" : "自动签到成功"
-                    notice = Notice(revision: revision, message: "\(title) · 获得 \(receipt.gain) 个鸡腿", success: true)
+                    let title = receipt.alreadySigned ? "今日已签到" : "签到成功"
+                    notice = Notice(revision: revision, message: "\(title) · \(receipt.gain) 个鸡腿", success: true)
                 } catch is CancellationError { }
                 catch {
                     guard !Task.isCancelled, account.revision == revision else { return }
@@ -57,20 +57,15 @@ struct AutomaticAttendance: ViewModifier {
                     notice = Notice(revision: revision, message: message, success: false)
                 }
             }
-            .overlay(alignment: .top) {
+            .overlayPreferenceValue(FeedSearchBounds.self) { bounds in
                 if let notice, notice.revision == account.revision {
-                    HStack(spacing: 8) {
-                        if notice.success {
-                            Image(.inkAttended).foregroundStyle(Color.seekGreen)
-                        }
-                        Text(notice.message)
-                            .font(.subheadline.weight(.medium))
-                            .multilineTextAlignment(.center)
+                    GeometryReader { proxy in
+                        // Reserve the standard toolbar height even while the feed is mounting.
+                        let top = max(64, (bounds.map { proxy[$0].maxY } ?? 0) + 8)
+                        toast(notice)
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, top)
                     }
-                    .padding(.horizontal, 18).padding(.vertical, 12)
-                    .glassEffect(.regular, in: .rect(cornerRadius: 24))
-                    .padding(.horizontal, 20).padding(.top, 8)
-                    .accessibilityIdentifier("attendance-toast")
                     .allowsHitTesting(false)
                     .transition(.opacity)
                     .task(id: notice.id) {
@@ -80,5 +75,20 @@ struct AutomaticAttendance: ViewModifier {
                 }
             }
             .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: notice?.id)
+    }
+
+    private func toast(_ notice: Notice) -> some View {
+        HStack(spacing: 5) {
+            if notice.success {
+                Image(.inkAttended).foregroundStyle(Color.seekGreen)
+            }
+            Text(notice.message)
+                .multilineTextAlignment(.center)
+        }
+        .font(.footnote.weight(.medium))
+        .padding(.horizontal, 12).padding(.vertical, 7)
+        .glassEffect(.regular, in: .rect(cornerRadius: 16))
+        .padding(.horizontal, 20)
+        .accessibilityIdentifier("attendance-toast")
     }
 }

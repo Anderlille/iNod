@@ -59,7 +59,12 @@ struct ProfileView: View {
                     if let stardust = profile.stardust { LabeledContent("星尘", value: stardust.formatted()) }
                 }
                 Section("个人介绍") {
-                    if let readme = profile.readme, !readme.isEmpty { ForumMarkdown(markdown: readme).padding(.vertical, 10) }
+                    if let readme = profile.readme, !readme.isEmpty {
+                        ForumMarkdown(markdown: readme)
+                            .environment(\.fitsProfileImages, true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.vertical, 10)
+                    }
                     else { Text("还没有填写个人介绍").foregroundStyle(.secondary) }
                 }
                 if isOwnProfile, let signature = profile.signature, !signature.isEmpty { Section("签名") { ForumMarkdown(markdown: signature) } }

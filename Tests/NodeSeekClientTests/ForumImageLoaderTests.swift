@@ -28,6 +28,19 @@ import UniformTypeIdentifiers
     #expect(exported.width == 2000 && exported.height == 1500)
 }
 
+@Test func wideProfileSVGKeepsItsRatioAtBothSizes() async throws {
+    let configuration = URLSessionConfiguration.ephemeral
+    configuration.protocolClasses = [ForumImageTestProtocol.self]
+    let session = URLSession(configuration: configuration)
+    defer { session.invalidateAndCancel() }
+    let loader = ForumImageLoader(session: session)
+    let url = try #require(URL(string: "https://example.com/banner?style=wide"))
+    for size in [ForumImageLoader.Size.full, .thumbnail] {
+        let image = try await loader.load(url, size: size)
+        #expect(abs(Double(image.width) / Double(image.height) - 2.1) < 0.02)
+    }
+}
+
 private final class ForumImageTestProtocol: URLProtocol, @unchecked Sendable {
     private static let png: Data? = {
         guard let context = CGContext(data: nil, width: 2000, height: 1500, bitsPerComponent: 8, bytesPerRow: 0,
@@ -47,8 +60,11 @@ private final class ForumImageTestProtocol: URLProtocol, @unchecked Sendable {
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
-        guard let url = request.url, let data = Self.png,
-              let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "image/png"])
+        let banner = request.url?.path == "/banner"
+        let svg = #"<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 840 400"><rect width="840" height="400" fill="green"/></svg>"#
+        guard let url = request.url, let data = banner ? Data(svg.utf8) : Self.png,
+              let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil,
+                                             headerFields: ["Content-Type": banner ? "image/svg+xml" : "image/png"])
         else {
             client?.urlProtocol(self, didFailWithError: URLError(.cannotDecodeContentData))
             return

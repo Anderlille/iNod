@@ -6,8 +6,8 @@ struct NotificationsView: View {
     var desktopTab: NotificationTab? = nil
     @Environment(AccountSession.self) private var account
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Namespace private var indicator
-    @State private var selection = NotificationTab.activity
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var selection = NotificationTab.messages
     @State private var isMarkingRead = false
     @State private var confirmsRead = false
     @State private var readError: String?
@@ -23,7 +23,7 @@ struct NotificationsView: View {
                     // Give the list's refresh control room below the fixed header.
                     VStack(spacing: 0) {
                         header(userID: user.id)
-                        InboxPages(userID: user.id, hasUnreadNotices: hasUnread(.activity), selection: $selection)
+                        InboxPages(userID: user.id, selection: $selection)
                     }
                     .id(user.id)
                 }
@@ -77,7 +77,7 @@ struct NotificationsView: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 12) {
                 Text("通知")
-                    .font(.largeTitle.bold())
+                    .font(.title2.bold())
                     .foregroundStyle(Color.seekInk)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
@@ -87,98 +87,54 @@ struct NotificationsView: View {
             }
             .frame(minHeight: 44)
 
-            if SeekDevice.isPhone {
-                // The iPhone reads the two tabs as one capsule, like the feed's own segmented control.
-                capsuleTabs
-                    .padding(.bottom, 8)
-            } else {
-                HStack(spacing: 24) {
-                    ForEach(NotificationTab.allCases) { tab in
-                        tabButton(tab)
-                    }
+            HStack(spacing: 0) {
+                glassTabs.frame(minWidth: 0, maxWidth: .infinity)
+                if !typeSize.isAccessibilitySize {
+                    Color.clear.frame(minWidth: 0, maxWidth: .infinity).frame(height: 0)
                 }
-                .animation(reduceMotion ? nil : NotificationTab.animation(reduceMotion: false), value: selection)
             }
+            .padding(.bottom, 8)
         }
         .padding(.top, 8)
         .padding(.horizontal, SeekLayout.gutter)
         .frame(maxWidth: SeekLayout.columnWidth, alignment: .leading)
         .frame(maxWidth: .infinity)
-        .overlay(alignment: .bottom) {
-            Color.seekHairline.frame(height: 0.5)
-        }
     }
 
-    private var capsuleTabs: some View {
-        HStack(spacing: 4) {
-            ForEach(NotificationTab.allCases) { tab in
-                let isSelected = tab == selection
-                let isUnread = showsUnreadDot(tab)
-                Button {
-                    withAnimation(NotificationTab.animation(reduceMotion: reduceMotion)) { selection = tab }
-                } label: {
-                    HStack(spacing: 6) {
-                        Text(tab.rawValue)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(isSelected ? Color.seekInk : .secondary)
-                        if isUnread {
-                            Circle()
-                                .fill(Color.seekGreen)
-                                .frame(width: 5, height: 5)
-                                .accessibilityHidden(true)
+    private var glassTabs: some View {
+        GlassEffectContainer(spacing: 6) {
+            HStack(spacing: 8) {
+                ForEach(NotificationTab.allCases) { tab in
+                    let isSelected = tab == selection
+                    let isUnread = showsUnreadDot(tab)
+                    let glass = isSelected ? Glass.regular.tint(Color.seekGreen.opacity(0.18)) : Glass.regular
+                    Button {
+                        withAnimation(NotificationTab.animation(reduceMotion: reduceMotion)) { selection = tab }
+                    } label: {
+                        HStack(spacing: 5) {
+                            Text(tab.rawValue)
+                                .font(.subheadline.weight(isSelected ? .semibold : .regular))
+                                .foregroundStyle(isSelected ? Color.seekInk : .secondary)
+                            if isUnread {
+                                Circle()
+                                    .fill(Color.seekGreen)
+                                    .frame(width: 5, height: 5)
+                                    .accessibilityHidden(true)
+                            }
                         }
+                        .padding(.vertical, 6)
+                        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 44)
+                        .contentShape(.capsule)
                     }
-                    .padding(.horizontal, 12)
-                    // A full-height, full-width hit area, so the tab is easy to hit with a thumb.
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .background(isSelected ? Color.seekCard : .clear, in: .capsule)
-                    .contentShape(.rect)
+                    .buttonStyle(.plain)
+                    .glassEffect(glass.interactive(), in: .capsule)
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
+                    .accessibilityValue(isUnread ? Text("有未读") : Text(""))
                 }
-                .buttonStyle(.seekRow)
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
-                .accessibilityValue(isUnread ? Text("有未读") : Text(""))
             }
         }
-        .padding(4)
-        .background(Color.seekTray.opacity(0.65), in: .capsule)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("通知类型")
-    }
-
-    private func tabButton(_ tab: NotificationTab) -> some View {
-        let isSelected = tab == selection
-        let isUnread = showsUnreadDot(tab)
-        return Button {
-            withAnimation(NotificationTab.animation(reduceMotion: reduceMotion)) { selection = tab }
-        } label: {
-            Text(tab.rawValue)
-                .font(.headline.weight(isSelected ? .semibold : .regular))
-                .foregroundStyle(isSelected ? Color.seekInk : .secondary)
-                .frame(minHeight: 44)
-                .overlay(alignment: .bottom) {
-                    if isSelected {
-                        Capsule()
-                            .fill(Color.seekInk)
-                            .frame(height: 2)
-                            .matchedGeometryEffect(id: "inbox-tab", in: indicator)
-                            .padding(.bottom, 0.5)
-                    }
-                }
-                .frame(minWidth: 44, alignment: .leading)
-                .contentShape(.rect)
-                .overlay(alignment: .topTrailing) {
-                    if isUnread {
-                        Circle()
-                            .fill(Color.seekGreen)
-                            .frame(width: 5, height: 5)
-                            .offset(x: 3, y: 8)
-                            .accessibilityHidden(true)
-                    }
-                }
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .accessibilityValue(isUnread ? Text("有未读") : Text(""))
     }
 
     private func requestMarkAllRead(_ tab: NotificationTab, userID: Int) {

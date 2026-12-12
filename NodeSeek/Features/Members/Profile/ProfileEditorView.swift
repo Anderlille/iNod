@@ -154,6 +154,8 @@ struct ProfileEditorView: View {
                     .listRowBackground(Color.seekCard)
             } else {
                 ForumMarkdown(markdown: readme)
+                    .environment(\.fitsProfileImages, true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.vertical, 6)
                     .listRowBackground(Color.seekCard)
             }

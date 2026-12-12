@@ -8,6 +8,7 @@ struct ForumImageView: View {
     var size: ForumImageLoader.Size = .full
     var onOpenImages: ((ImageGallery) -> Void)?
     @Environment(\.defersForumImagesUntilVisible) private var defersLoading
+    @Environment(\.fitsProfileImages) private var fitsProfileImages
     @Namespace private var source
     @State private var gallery: ImageGallery?
 
@@ -24,7 +25,7 @@ struct ForumImageView: View {
                 .aspectRatio(CGFloat(image.width) / CGFloat(image.height), contentMode: .fit)
                 .frame(maxWidth: .infinity)
                 .clipShape(.rect(cornerRadius: 12))
-            Group {
+            let control = Group {
                 if let destination {
                     Link(destination: destination) { picture }
                         .contextMenu {
@@ -39,9 +40,30 @@ struct ForumImageView: View {
             }
             .matchedTransitionSource(id: source, in: source) { $0.clipShape(.rect(cornerRadius: 12)) }
             .buttonStyle(.plain)
+            if fitsProfileImages {
+                ProfileImageLayout(pixelWidth: image.width, pixelHeight: image.height) { control }
+            } else {
+                control
+            }
         }
         .id(url)
         .fullScreenCover(item: $gallery) { ImageViewer(gallery: $0, initialImageIsThumbnail: size == .thumbnail) }
+    }
+}
+
+// A List can propose the previous placeholder's height. Size the entire link/button
+// from the row width, so the bitmap and its tappable area have the same aspect ratio.
+private struct ProfileImageLayout: Layout {
+    let pixelWidth: Int
+    let pixelHeight: Int
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? CGFloat(pixelWidth)
+        return CGSize(width: width, height: width * CGFloat(pixelHeight) / CGFloat(pixelWidth))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, anchor: .topLeading, proposal: ProposedViewSize(bounds.size))
     }
 }
 
@@ -94,5 +116,6 @@ struct ForumImageContent<Content: View>: View {
 }
 
 extension EnvironmentValues {
+    @Entry var fitsProfileImages = false
     @Entry var defersForumImagesUntilVisible = false
 }

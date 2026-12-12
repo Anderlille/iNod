@@ -48,7 +48,7 @@ struct FeedView: View {
     @State private var isPullRefreshing = false
     @State private var isAtTop = false
     @Namespace private var feedViewport
-    @State private var pinnedBarBottom: CGFloat?
+    @State private var firstCardTop: CGFloat?
     @State private var isSearchExpanded = false
     @FocusState private var isSearchFocused: Bool
     @ScaledMetric(relativeTo: .body) private var actionSymbolSize = 20.0
@@ -248,9 +248,6 @@ struct FeedView: View {
 
     private var feedList: some View {
         let matchesVisibility = loadedKey?.kind == feedKind
-        let hasPinnedBar = matchesVisibility && !pinnedPosts.isEmpty
-        let viewport = feedViewport
-        let atTop = isAtTop
         let isSwitchingVisibility = !matchesVisibility && (!isSearch || !submittedQuery.isEmpty)
         let verticalMargin: CGFloat = recommended ? 8 : 6
         return List {
@@ -277,11 +274,6 @@ struct FeedView: View {
                                 }
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .onGeometryChange(for: CGFloat?.self) { proxy in
-                                atTop ? proxy.frame(in: .named(viewport)).maxY : nil
-                            } action: { bottom in
-                                if let bottom { pinnedBarBottom = bottom }
-                            }
                             .listRowSeparator(.hidden)
                             .listRowBackground(Color.clear)
                             .listRowInsets(EdgeInsets(top: PostRow.listVerticalInset, leading: 16,
@@ -365,13 +357,11 @@ struct FeedView: View {
         } action: { _, atTop in
             isAtTop = atTop
         }
-        .coordinateSpace(name: viewport)
+        .coordinateSpace(name: feedViewport)
         .modifier(PhonePullToRefresh(isRefreshing: isPullRefreshing, isAtTop: isAtTop,
                                      action: { await refreshFromMenu() },
-                                     indicatorOffset: hasPinnedBar
-                                         ? (pinnedBarBottom ?? (verticalMargin + PostRow.listVerticalInset + 22)) + 4
-                                         : 8,
-                                     compactIndicator: hasPinnedBar))
+                                     // Centre the original badge just inside the first card's top edge.
+                                     indicatorOffset: firstCardTop.map { max(0, $0 - SeekRefreshBadge.diameter / 2 + 1) } ?? 8))
         .gesture(TapGesture().onEnded { foldSearchIfEmpty() },
                  including: isSearchExpanded && !isSearch ? .all : .subviews)
         .onAppear { isSearchFocused = false }
@@ -428,8 +418,20 @@ struct FeedView: View {
 
     private func postButton(_ post: PostSummary) -> some View {
         let isSelected = selectedPostID == post.id
+        let viewport = feedViewport
+        let atTop = isAtTop
+        let firstID = showsPinnedPosts && !pinnedPosts.isEmpty ? pinnedPosts.first?.id : posts.first?.id
         return Button { selectPost(post) } label: { PostRow(post: post, isSelected: isSelected) }
             .buttonStyle(.seekCard)
+            .background {
+                if post.id == firstID {
+                    Color.clear.onGeometryChange(for: CGFloat?.self) { proxy in
+                        atTop ? proxy.frame(in: .named(viewport)).minY : nil
+                    } action: { top in
+                        if let top, top >= 0 { firstCardTop = top }
+                    }
+                }
+            }
             .hoverEffect(.highlight)
             .postTransitionSource(post)
             .accessibilityAddTraits(isSelected ? .isSelected : [])
