@@ -9,6 +9,27 @@ import Testing
     #expect(detail.replies.map(\.floorIndex) == [76, 50, 1, 2])
 }
 
+@Test func refreshingLastPageKeepsPreviousPagesAndDiscoversNewOnes() throws {
+    var pages = ThreadPages(try threadForDisplay([(1, 0, false), (2, 1, false)], total: 2))
+    _ = pages.merge(try threadForDisplay([(12, 11, false)], page: 2, total: 2), requestedPage: 2)
+    let updated = try threadForDisplay([(12, 11, false), (13, 12, false), (13, 12, false)], page: 2, total: 3)
+    #expect(pages.refreshLastPage(updated)?.map(\.id) == [13])
+    #expect(pages.loaded == 1...2)
+    #expect(pages.detail.comments.map(\.floorIndex) == [0, 1, 11, 12])
+    #expect(pages.canLoad(3))
+    #expect(pages.refreshLastPage(updated) == nil)
+}
+
+@Test func refreshingASinglePageIgnoresDuplicatesAndOtherThreads() throws {
+    let first = try threadForDisplay([(1, 0, false)])
+    var pages = ThreadPages(first)
+    #expect(pages.refreshLastPage(first)?.isEmpty == true)
+    let other = try threadForDisplay([(2, 1, false)], postID: 99)
+    #expect(pages.refreshLastPage(other) == nil)
+    let updated = try threadForDisplay([(1, 0, false), (2, 1, false)])
+    #expect(pages.refreshLastPage(updated)?.map(\.id) == [2])
+}
+
 @Test func repeatedRepliesPreferThePinnedCopyAndAppearOnlyOnce() throws {
     let detail = try threadForDisplay([
         (1, 0, false), (76, 76, false), (2, 1, false), (76, 76, true),

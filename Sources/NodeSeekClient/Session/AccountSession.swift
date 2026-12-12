@@ -22,6 +22,7 @@ public final class AccountSession {
     @ObservationIgnored var isSyncingNodeImageKey = false
     public let website: SiteDataStore
     public let inbox: InboxService
+    public let attendance = DailyAttendance()
     public let collections: CollectionsService
     public let categories: CategoryStore
     public let nodeImageHistory = NodeImageHistory()

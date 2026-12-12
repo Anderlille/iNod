@@ -86,7 +86,7 @@ struct ImageGallery: Identifiable, Sendable {
     static func images(in blocks: some Sequence<MarkdownBlock>) -> [Item] {
         blocks.flatMap { block -> [Item] in
             switch block {
-            case .image(let alt, let url): [Item(url: url, alt: alt)]
+            case .image(let alt, let url, _): [Item(url: url, alt: alt)]
             case .tabs(let tabs): tabs.flatMap { images(in: $0.markdown) }
             case .callout(let callout): images(in: callout.markdown)
             default: []

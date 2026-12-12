@@ -46,6 +46,8 @@ public struct LoadFailure: Equatable, Sendable {
 
     /// Whether the cause is the connection rather than what the site said, so trying again may help by itself.
     public var isConnectionProblem: Bool { [.offline, .timedOut, .unreachable].contains(kind) }
+    /// A certificate or policy failure may also be "unreachable", but won't heal on reconnect.
+    public private(set) var canRetryRead = false
 
     public init(kind: Kind, title: String, advice: String) {
         self.kind = kind
@@ -61,12 +63,13 @@ public struct LoadFailure: Equatable, Sendable {
     /// Describes `error` for a request to `service`.
     public init(_ error: any Error, service: String = "NodeSeek") {
         self = Self.describe(error, service: service)
+        canRetryRead = ReadRecovery.transient(error)
     }
 
     static let genericTitle = "暂时无法加载"
 
     private static func describe(_ error: any Error, service: String) -> LoadFailure {
-        if let kind = connectionKind(of: error) { return connection(kind, service: service) }
+        if let code = connectionCode(of: error), let kind = kind(for: code) { return connection(kind, service: service) }
         switch error {
         case let error as SiteError:
             switch error {
@@ -121,18 +124,18 @@ public struct LoadFailure: Equatable, Sendable {
     }
 
     /// Finds a URL loading error, including one WebKit or another error wraps.
-    private static func connectionKind(of error: any Error, depth: Int = 0) -> Kind? {
+    static func connectionCode(of error: any Error, depth: Int = 0) -> URLError.Code? {
         guard depth < 4 else { return nil }
         if let navigation = error as? WebPage.NavigationError,
            case .failedProvisionalNavigation(let underlying) = navigation {
-            return connectionKind(of: underlying, depth: depth + 1)
+            return connectionCode(of: underlying, depth: depth + 1)
         }
         let nsError = error as NSError
-        if nsError.domain == NSURLErrorDomain, let kind = kind(for: URLError.Code(rawValue: nsError.code)) {
-            return kind
+        if nsError.domain == NSURLErrorDomain {
+            return URLError.Code(rawValue: nsError.code)
         }
         if let underlying = nsError.userInfo[NSUnderlyingErrorKey] as? any Error {
-            return connectionKind(of: underlying, depth: depth + 1)
+            return connectionCode(of: underlying, depth: depth + 1)
         }
         return nil
     }

@@ -76,6 +76,28 @@ func postActivityDateKeepsWebsiteTimestampRules(_ rawDate: String, _ expectedTim
     ])
 }
 
+@Test func profileLinkedImageKeepsItsDestinationWithoutShowingMarkdown() {
+    let image = URL(string: "https://cdn.example.org/badge?theme=1&size=2")!
+    let link = URL(string: "https://example.org/zh-TW/")!
+    let markdown = "[![](\(image.absoluteString))](\(link.absoluteString))"
+    #expect(MarkdownBlock.parse(markdown) == [.image(alt: "", url: image, destination: link)])
+    #expect(MarkdownBlock.parse("前文\(markdown)![图](\(image.absoluteString))后文") == [
+        .text("前文"), .image(alt: "", url: image, destination: link),
+        .image(alt: "图", url: image), .text("后文")
+    ])
+    #expect(MarkdownBlock.parse("```\n\(markdown)\n```") == [.code(markdown)])
+}
+
+@Test func linkedImagesSupportParenthesesTitlesAndIncompleteLinks() {
+    let image = URL(string: "https://cdn.example.org/a(1).png")!
+    let link = URL(string: "https://example.org/info(2)")!
+    let markdown = #"[![图](<https://cdn.example.org/a(1).png> "图片")](https://example.org/info(2) "详情")"#
+    #expect(MarkdownBlock.parse(markdown) == [.image(alt: "图", url: image, destination: link)])
+    #expect(MarkdownBlock.parse("[![图](https://cdn.example.org/a(1).png)](未完成") == [
+        .text("["), .image(alt: "图", url: image), .text("](未完成")
+    ])
+}
+
 @Test func unfinishedCodeFencePreservesContent() {
     #expect(MarkdownBlock.parse("```\n# code\ntext") == [.code("# code\ntext")])
 }

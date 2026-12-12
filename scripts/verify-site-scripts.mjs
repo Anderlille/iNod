@@ -52,6 +52,28 @@ assert.equal(captured.options.body,undefined);
 assert.equal(captured.options.headers['Content-Type'],undefined);
 await request('/api/account/unbind-telegram','POST');
 assert.equal(captured.options.body,undefined);
+const readBoard = new AsyncFunction('path','kind','page','fetch',extract('read'));
+async function attendance(record) {
+  const board = {record,total:0,list:[]};
+  return JSON.parse(await readBoard('/api/attendance/board?page=1','attendance',1,
+    async () => ({ok:true,json:async () => board})));
+}
+assert.equal((await attendance(null)).gain,null);
+assert.equal((await attendance({gain:0})).gain,0);
+assert.equal((await attendance({gain:'5'})).gain,5);
+assert.equal((await attendance({gain:9})).gain,9);
+assert.ok((await attendance(undefined)).__error);
+assert.ok((await attendance({})).__error);
+for (const random of [false,true]) {
+  const path = '/api/attendance?random='+random;
+  const result = JSON.parse(await action(path,'',{},async (url,options)=>{
+    assert.equal(url,path);
+    assert.equal(options.method,'POST');
+    assert.equal(options.body,undefined);
+    return {ok:true,json:async()=>({success:true,current:123})};
+  }));
+  assert.equal(result.current,123);
+}
 const avatar=new AsyncFunction('encoded','fetch',extract('uploadAvatar'));
 assert.equal(JSON.parse(await avatar('AA==',fetch)).success,true);
 assert.equal(captured.path,'/api/avatar/upload');
@@ -83,4 +105,4 @@ assert.deepEqual(JSON.parse(captured.options.body),{otp_code:'123456',otp_sessio
 status=403;reply={success:false,message:'OTP_EXPIRED_OR_NOT_EXIST'};
 assert.equal(JSON.parse(await login('{}','',fetch,{origin})).message,'OTP_EXPIRED_OR_NOT_EXIST');
 assert.match(JSON.parse(await login('{}','',fetch,{origin:'https://example.com'})).__error,/地址/);
-console.log('Website request checks passed: signing, server errors, empty-body actions, avatar multipart, and both sign-in steps. No network requests sent.');
+console.log('Website request checks passed: signing, server errors, empty-body actions, attendance records and both reward modes, avatar multipart, and both sign-in steps. No network requests sent.');

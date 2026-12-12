@@ -113,7 +113,7 @@ struct NotificationsView: View {
         HStack(spacing: 4) {
             ForEach(NotificationTab.allCases) { tab in
                 let isSelected = tab == selection
-                let isUnread = hasUnread(tab)
+                let isUnread = showsUnreadDot(tab)
                 Button {
                     withAnimation(NotificationTab.animation(reduceMotion: reduceMotion)) { selection = tab }
                 } label: {
@@ -147,7 +147,7 @@ struct NotificationsView: View {
 
     private func tabButton(_ tab: NotificationTab) -> some View {
         let isSelected = tab == selection
-        let isUnread = hasUnread(tab)
+        let isUnread = showsUnreadDot(tab)
         return Button {
             withAnimation(NotificationTab.animation(reduceMotion: reduceMotion)) { selection = tab }
         } label: {
@@ -202,6 +202,12 @@ struct NotificationsView: View {
         .confirmationDialog("将所有私聊标为已读？", isPresented: $confirmsRead, titleVisibility: .visible) {
             Button("全部标为已读") { Task { await markAllRead(.messages, userID: userID) } }
         }
+    }
+
+    // Counts can arrive before the rows. Keep mark-all actions tied to actual unread rows.
+    private func showsUnreadDot(_ tab: NotificationTab) -> Bool {
+        let count = tab == .messages ? account.inbox.unreadMessageCount : (account.inbox.unreadNoticeCount ?? 0)
+        return count > 0 || hasUnread(tab)
     }
 
     private func hasUnread(_ tab: NotificationTab) -> Bool {

@@ -11,6 +11,7 @@ struct FeedView: View {
     @Environment(\.openPost) private var openPost
     @Environment(\.openMemberDestination) private var openMember
     @Environment(AccountSession.self) private var account
+    @Environment(\.readRecoveryID) private var readRecoveryID
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     #if targetEnvironment(macCatalyst)
     @Environment(MacToolbarModel.self) private var macToolbar: MacToolbarModel?
@@ -30,7 +31,7 @@ struct FeedView: View {
     @State private var isLoading = true
     @State private var isLoadingMore = false
     @State private var error: LoadFailure?
-    @State private var nextPageError: String?
+    @State private var nextPageError: LoadFailure?
     @State private var showsVerification = false
     @State private var showsSignIn = false
     @State private var collectionError: (postID: Int, collected: Bool, revision: Int, message: String)?
@@ -45,9 +46,9 @@ struct FeedView: View {
     @State private var pinnedCurrentID: Int?
     /// The iPhone's own pull to refresh, which keeps the list still while it loads.
     @State private var isPullRefreshing = false
-    @State private var isPulling = false
-    @State private var pullDistance: CGFloat = 0
-    @State private var isAtTop = true
+    @State private var isAtTop = false
+    @Namespace private var feedViewport
+    @State private var pinnedBarBottom: CGFloat?
     @State private var isSearchExpanded = false
     @FocusState private var isSearchFocused: Bool
     @ScaledMetric(relativeTo: .body) private var actionSymbolSize = 20.0
@@ -149,6 +150,14 @@ struct FeedView: View {
         .modifier(OptionalSystemRefresh(isEnabled: !SeekDevice.isPhone) { await load(reset: true, force: true) })
         .menuRefreshable { await refreshFromMenu() }
         .task(id: requestKey) { await load(reset: true) }
+        .task(id: readRecoveryID) {
+            guard readRecoveryID > 0, !isLoading, loadedKey == firstPageKey else { return }
+            if nextPageError?.canRetryRead == true {
+                await load(reset: false, force: true)
+            } else if error?.canRetryRead == true {
+                await load(reset: true, force: true, recovering: true)
+            }
+        }
         .task(id: account.revision) { if !recommended { await categories.refresh() } }
         .task(id: openingNewPost) {
             if openingNewPost { await openNewPost() }
@@ -239,6 +248,9 @@ struct FeedView: View {
 
     private var feedList: some View {
         let matchesVisibility = loadedKey?.kind == feedKind
+        let hasPinnedBar = matchesVisibility && !pinnedPosts.isEmpty
+        let viewport = feedViewport
+        let atTop = isAtTop
         let isSwitchingVisibility = !matchesVisibility && (!isSearch || !submittedQuery.isEmpty)
         let verticalMargin: CGFloat = recommended ? 8 : 6
         return List {
@@ -265,6 +277,11 @@ struct FeedView: View {
                                 }
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
+                            .onGeometryChange(for: CGFloat?.self) { proxy in
+                                atTop ? proxy.frame(in: .named(viewport)).maxY : nil
+                            } action: { bottom in
+                                if let bottom { pinnedBarBottom = bottom }
+                            }
                             .listRowSeparator(.hidden)
                             .listRowBackground(Color.clear)
                             .listRowInsets(EdgeInsets(top: PostRow.listVerticalInset, leading: 16,
@@ -299,7 +316,7 @@ struct FeedView: View {
                     ContentUnavailableView("搜索社区帖子", image: .inkSearchPosts, description: Text("输入标题或关键词。"))
                         .listRowSeparator(.hidden)
                 } else if hasNextPage && error == nil && loadedKey == firstPageKey && loadedRefreshID == refreshID {
-                    LoadMoreRow(error: nextPageError) {
+                    LoadMoreRow(error: nextPageError?.message) {
                         await load(reset: false, force: nextPageError != nil)
                     }
                     .id(page)
@@ -343,13 +360,18 @@ struct FeedView: View {
         .onScrollPhaseChange { _, phase in
             if phase == .interacting { foldSearchIfEmpty() }
         }
-        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y <= 1 } action: { _, atTop in
+        .onScrollGeometryChange(for: Bool.self) { geometry in
+            geometry.contentOffset.y + geometry.contentInsets.top <= 1
+        } action: { _, atTop in
             isAtTop = atTop
         }
+        .coordinateSpace(name: viewport)
         .modifier(PhonePullToRefresh(isRefreshing: isPullRefreshing, isAtTop: isAtTop,
-                                     isPulling: $isPulling, pullDistance: $pullDistance,
                                      action: { await refreshFromMenu() },
-                                     indicatorOffset: pinnedPosts.isEmpty ? 8 : 40))
+                                     indicatorOffset: hasPinnedBar
+                                         ? (pinnedBarBottom ?? (verticalMargin + PostRow.listVerticalInset + 22)) + 4
+                                         : 8,
+                                     compactIndicator: hasPinnedBar))
         .gesture(TapGesture().onEnded { foldSearchIfEmpty() },
                  including: isSearchExpanded && !isSearch ? .all : .subviews)
         .onAppear { isSearchFocused = false }
@@ -384,6 +406,7 @@ struct FeedView: View {
 
     /// Keeps the fixed spinner above the cards until the new page has arrived.
     private func refreshFromMenu() async {
+        guard !isPullRefreshing else { return }
         isPullRefreshing = true
         defer { isPullRefreshing = false }
         await load(reset: true, force: true)
@@ -536,7 +559,7 @@ struct FeedView: View {
         return .search(query: submittedQuery, category: category, sort: sort, page: page)
     }
 
-    private func load(reset: Bool, force: Bool = false) async {
+    private func load(reset: Bool, force: Bool = false, recovering: Bool = false) async {
         let key = firstPageKey
         let request = requestKey
         let force = force || (loadedRefreshID != nil && loadedRefreshID != refreshID)
@@ -581,6 +604,8 @@ struct FeedView: View {
             guard loadID == operation, requestKey == request else { return }
             account.synchronizeAfterRequest(expectedRevision: sessionRevision)
             guard account.revision == sessionRevision else { return }
+            // The retry refreshed the cache. Don't replace several pages under the reader.
+            if recovering && hasContent && (page > 1 || !isAtTop) { return }
             if reset {
                 posts = result.posts
                 pinnedPosts = result.pinnedPosts
@@ -602,7 +627,7 @@ struct FeedView: View {
             guard !Task.isCancelled, loadID == operation, requestKey == request else { return }
             account.synchronizeAfterRequest(expectedRevision: sessionRevision)
             if reset { self.error = LoadFailure(error) }
-            else { nextPageError = SiteError.displayMessage(for: error) }
+            else { nextPageError = LoadFailure(error) }
         }
     }
 }

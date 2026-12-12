@@ -2,11 +2,6 @@ import NodeSeekCore
 import NodeSeekClient
 import SwiftUI
 
-enum AttendanceSignInMode: Equatable {
-    case fixed
-    case random
-}
-
 enum AttendanceMetrics {
     static let cardPadding: CGFloat = 20
     /// Trims font line-height air above the first text line so visual top and bottom gaps match.
@@ -49,7 +44,7 @@ struct AttendanceView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var loader = ResourceLoader<AttendanceBoard>()
     @State private var page = 1
-    @State private var signingMode: AttendanceSignInMode?
+    private var signingMode: AttendanceSignInMode? { account.attendance.signing[userID] }
 
     var body: some View {
         AccountDataView(loader: loader, retry: { await load(force: true) }) { data in
@@ -67,6 +62,9 @@ struct AttendanceView: View {
                     .listRowBackground(Color.seekCard)
                     .listRowSeparator(.hidden)
                 }
+
+                AttendancePreferences(userID: userID)
+                    .disabled(signingMode != nil)
 
                 Section {
                     if data.items.isEmpty {
@@ -104,7 +102,7 @@ struct AttendanceView: View {
             .animation(reduceMotion ? .easeInOut(duration: 0.2) : .snappy(duration: 0.28), value: data.gain != nil)
         }
         .navigationTitle("每日签到")
-        .task { if loader.value == nil { await load() } }
+        .task(id: account.attendance.boardRevision) { await load() }
         .refreshable { await load(force: true) }
     }
 
@@ -120,12 +118,37 @@ struct AttendanceView: View {
 
     private func signIn(mode: AttendanceSignInMode) async {
         guard loader.value?.gain == nil, signingMode == nil, !loader.updating else { return }
-        signingMode = mode
-        defer { signingMode = nil }
-        if let response = await loader.action(account.website, .attend(random: mode == .random), userID: userID) {
-            account.updateCoins(response.current)
-            await load(force: true)
+        loader.error = nil
+        do {
+            _ = try await account.attendance.signIn(account: account, userID: userID, mode: mode, automatic: false)
             await account.refresh(force: true)
+        } catch is CancellationError { }
+        catch { loader.error = LoadFailure(error) }
+    }
+}
+
+private struct AttendancePreferences: View {
+    @AppStorage private var enabled: Bool
+    @AppStorage private var mode: AttendanceSignInMode
+
+    init(userID: Int) {
+        _enabled = AppStorage(wrappedValue: false, DailyAttendance.enabledKey(userID))
+        _mode = AppStorage(wrappedValue: .fixed, DailyAttendance.modeKey(userID))
+    }
+
+    var body: some View {
+        Section {
+            Toggle("自动签到", isOn: $enabled)
+                .tint(Color.seekGreen)
+                .accessibilityIdentifier("attendance-auto")
+            Picker("签到方式", selection: $mode) {
+                Text("固定签到 · 5 个鸡腿").tag(AttendanceSignInMode.fixed)
+                Text("拼手气签到").tag(AttendanceSignInMode.random)
+            }
+            .accessibilityIdentifier("attendance-mode")
+        } footer: {
+            Text("开启后，每天首次打开或返回应用时为当前账号签到，并显示领取的鸡腿数。")
         }
+        .listRowBackground(Color.seekCard)
     }
 }

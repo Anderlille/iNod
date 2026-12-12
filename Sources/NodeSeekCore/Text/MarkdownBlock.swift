@@ -2,7 +2,7 @@ import Foundation
 
 public enum MarkdownBlock: Equatable, Sendable {
     case text(String), heading(String), code(String), quote(String)
-    case image(alt: String, url: URL)
+    case image(alt: String, url: URL, destination: URL? = nil)
     case list(items: [String], ordered: Bool)
     case table([[String]])
     case divider
@@ -29,7 +29,8 @@ public enum MarkdownBlock: Equatable, Sendable {
         let tableDividerRule = /^:?-{3,}:?$/
         let listItemRule = /^(?:([-*+])|\d+[.)])\s+(.+)$/
         let voteRule = /^(?:\[.*\]\()?nsapp:\/\/vote\?id=(\d+)\)?$/
-        let embeddedContentRule = /!\[(?<alt>[^\]]*)\]\((?:<(?<bracketed>https?:\/\/[^<>]+)>|(?<bare>https?:\/\/[^\s)]+))\)|(?:\[[^\]]*\]\()?(?<widget>nsapp:\/\/(?:vote|stardust-receive)\?[^\s)]+)\)?/
+        let embeddedContentRule = /!\[(?<alt>[^\]]*)\]\(\s*(?:<(?<bracketed>https?:\/\/[^<>]+)>|(?<bare>https?:\/\/(?:[^\s()]|\([^\s()]*\))+))(?:\s+"[^"]*")?\s*\)|(?:\[[^\]]*\]\()?(?<widget>nsapp:\/\/(?:vote|stardust-receive)\?[^\s)]+)\)?/
+        let linkSuffix = /\]\(\s*(?:<(?<bracketed>https?:\/\/[^<>]+)>|(?<bare>https?:\/\/(?:[^\s()]|\([^\s()]*\))+))(?:\s+"[^"]*")?\s*\)/
         while index < lines.count {
             let line = lines[index], trimmed = line.trimmingCharacters(in: .whitespaces)
             if trimmed.hasPrefix("::::"), let tabs = MarkdownTab.parse(lines, from: index) {
@@ -76,16 +77,29 @@ public enum MarkdownBlock: Equatable, Sendable {
                 else {
                     var start = line.startIndex
                     for match in images {
-                        text.append(String(line[start..<match.range.lowerBound])); flush()
+                        guard match.range.lowerBound >= start else { continue }
+                        var prefix = line[start..<match.range.lowerBound]
+                        var end = match.range.upperBound
+                        var destination: URL?
+                        // Consume both sides of [![alt](image)](link) only for a complete web link.
+                        if match.alt != nil, prefix.last == "[", !prefix.hasSuffix("\\["),
+                           let suffix = line[end...].prefixMatch(of: linkSuffix),
+                           let target = suffix.bracketed ?? suffix.bare,
+                           let link = URL(string: String(target)), link.host != nil {
+                            prefix = prefix.dropLast()
+                            end = suffix.range.upperBound
+                            destination = link
+                        }
+                        text.append(String(prefix)); flush()
                         if let image = match.bracketed ?? match.bare, let url = URL(string: String(image)) {
-                            result.append(.image(alt: String(match.alt ?? ""), url: url))
+                            result.append(.image(alt: String(match.alt ?? ""), url: url, destination: destination))
                         } else if let source = match.widget {
                             let value = String(source)
                             if let request = StardustRequest(value) { result.append(.stardust(request)) }
                             else if let url = URLComponents(string:value),url.host == "vote",let raw = url.queryItems?.first(where:{ $0.name == "id" })?.value,let id = Int(raw),id > 0 { result.append(.vote(id)) }
                             else { result.append(.text(value)) }
                         }
-                        start = match.range.upperBound
+                        start = end
                     }
                     text.append(String(line[start...]))
                 }

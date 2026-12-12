@@ -8,65 +8,86 @@ import SwiftUI
 struct PhonePullToRefresh: ViewModifier {
     let isRefreshing: Bool
     let isAtTop: Bool
-    @Binding var isPulling: Bool
-    @Binding var pullDistance: CGFloat
     let action: () async -> Void
     /// Distance from the top of the list to the indicator; the feed moves it below the pinned bar.
     var indicatorOffset: CGFloat = 8
+    var compactIndicator = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @GestureState private var dragActive = false
+    @State private var drag = PullDrag()
+
+    private struct PullDrag {
+        var ignored = false
+        var blocked = false
+        var distance: CGFloat = 0
+
+        mutating func update(_ translation: CGSize, atTop: Bool, refreshing: Bool) {
+            // A scroll that reaches the top must stay a scroll until the next touch.
+            guard !ignored else { return }
+            blocked = blocked || refreshing
+            if !atTop {
+                ignored = true
+                distance = 0
+                return
+            }
+            if distance == 0 && max(abs(translation.width), abs(translation.height)) < 8 { return }
+            guard translation.height > abs(translation.width) else {
+                ignored = true
+                distance = 0
+                return
+            }
+            distance = translation.height
+        }
+    }
 
     /// How far a pull must travel before letting go refreshes the list.
     static let triggerDistance: CGFloat = 72
 
     /// How much of that distance the current pull has travelled, `0...1`, for the spinner angle.
     private var pullProgress: CGFloat {
-        min(max(pullDistance / Self.triggerDistance, 0), 1)
+        min(drag.distance / Self.triggerDistance, 1)
     }
 
     private var isArmed: Bool {
-        isPulling && pullDistance > Self.triggerDistance
+        isAtTop && !drag.blocked && !isRefreshing && drag.distance > Self.triggerDistance
     }
 
     func body(content: Content) -> some View {
         if SeekDevice.isPhone {
             content
                 // Freeze the list while the gesture owns the pull, so no row is dragged down.
-                .scrollDisabled(isPulling)
+                .scrollDisabled(isAtTop && drag.distance > 0)
                 .sensoryFeedback(trigger: isArmed) { wasArmed, armed in
                     // One tap only, at the moment the pull becomes long enough to refresh.
                     armed && !wasArmed ? .impact(weight: .light, intensity: 0.7) : nil
                 }
                 .simultaneousGesture(
-                    DragGesture(minimumDistance: 8)
+                    // Observe touch-down before the list can travel the first few points.
+                    DragGesture(minimumDistance: 0)
+                        .updating($dragActive) { _, active, _ in active = true }
                         .onChanged { value in
-                            guard isAtTop, value.translation.height > 0, !isRefreshing else {
-                                if isPulling { isPulling = false; pullDistance = 0 }
-                                return
-                            }
-                            isPulling = true
-                            pullDistance = value.translation.height
+                            drag.update(value.translation, atTop: isAtTop, refreshing: isRefreshing)
                         }
-                        .onEnded { _ in
-                            let shouldRefresh = isPulling && pullDistance > Self.triggerDistance
-                            isPulling = false
-                            pullDistance = 0
-                            if shouldRefresh { Task { await action() } }
+                        .onEnded { value in
+                            defer { drag = PullDrag() }
+                            guard isArmed, value.translation.height > Self.triggerDistance,
+                                  value.translation.height > abs(value.translation.width) else { return }
+                            Task { await action() }
                         }
                 )
-                .task(id: pullDistance) {
-                    // A drag the system takes over never reports its end, so free the list if the pull goes quiet.
-                    guard isPulling else { return }
-                    try? await Task.sleep(for: .seconds(5))
-                    guard !Task.isCancelled, isPulling else { return }
-                    isPulling = false
-                    pullDistance = 0
+                .onChange(of: dragActive) { _, active in
+                    // System cancellation resets GestureState without calling onEnded.
+                    if !active { drag = PullDrag() }
                 }
                 .overlay(alignment: .top) {
                     // The knob is pinned here; only its angle and opacity change during the pull.
-                    if isRefreshing || (isPulling && pullDistance > 16) {
+                    if isAtTop && (isRefreshing || (!drag.blocked && drag.distance > 16)) {
                         SeekRefreshBadge(progress: isRefreshing ? 1 : pullProgress, isRefreshing: isRefreshing)
+                            // Fit the 12 pt gap and the first card's padding, even in compact mode.
+                            .scaleEffect(compactIndicator ? 18 / SeekRefreshBadge.diameter : 1, anchor: .top)
                             .padding(.top, indicatorOffset)
+                            .allowsHitTesting(false)
                             .accessibilityHidden(true)
                             .transition(.opacity)
                     }

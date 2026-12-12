@@ -1,9 +1,16 @@
 import NodeSeekClient
+import Network
 import SwiftUI
+
+extension EnvironmentValues {
+    @Entry var readRecoveryID = 0
+}
 
 @main
 struct NodeSeekApp: App {
     @State private var account = makeAccount()
+    @State private var pathAvailable = true
+    @State private var readRecoveryID = 0
     @State private var pageRefresh = PageRefreshController()
     @State private var macToolbar = MacToolbarModel()
     @Environment(\.scenePhase) private var scenePhase
@@ -26,35 +33,54 @@ struct NodeSeekApp: App {
     }
 
     var body: some Scene {
+        let online = scenePhase.isPollingActive && pathAvailable
         WindowGroup {
             RootView()
                 .modifier(UITestDynamicTypeModifier())
+                .modifier(AutomaticAttendance(online: online))
                 .environment(account)
+                .environment(\.readRecoveryID, readRecoveryID)
                 .environment(\.pageRefresh, pageRefresh)
                 .tint(.seekButtonIcon)
                 .preferredColorScheme(appearance.colorScheme)
-                .task { await account.refresh() }
-                .task(id: "\(scenePhase.isPollingActive)|\(account.revision)") {
-                    guard scenePhase.isPollingActive, account.isLoggedIn else { return }
+                .task {
+                    let monitor = NWPathMonitor()
+                    let (changes, updates) = AsyncStream<Bool>.makeStream()
+                    monitor.pathUpdateHandler = { path in updates.yield(path.status != .unsatisfied) }
+                    monitor.start(queue: DispatchQueue(label: "iNod.network"))
+                    defer { monitor.cancel() }
+                    for await available in changes { pathAvailable = available }
+                }
+                .task(id: "\(online)|\(account.revision)") {
+                    guard online, account.isLoggedIn else { return }
+                    do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
                     while !Task.isCancelled {
-                        await account.inbox.refreshUnread()
-                        do { try await Task.sleep(for: .seconds(30)) } catch { return }
+                        let succeeded = await account.inbox.refreshUnread()
+                        do { try await Task.sleep(for: .seconds(succeeded ? 5 : 30)) } catch { return }
                     }
                 }
-                .task(id: scenePhase.isPollingActive) {
-                    guard scenePhase.isPollingActive else { return }
+                .task(id: "\(scenePhase.isPollingActive)|\(pathAvailable)") {
+                    guard online else {
+                        // A cold offline launch still needs a definite sign-in status or error.
+                        if scenePhase.isPollingActive && !account.hasLoaded { await account.refresh() }
+                        return
+                    }
+                    do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
+                    let recovering = account.hasLoaded || account.failure != nil
+                    await account.refresh(force: account.failure?.canRetryRead == true)
+                    // An offline cold launch has no user ID yet, so a login-only timer can't recover it.
+                    for delay in [10, 30] {
+                        guard !account.hasLoaded, account.failure?.canRetryRead == true else { break }
+                        do { try await Task.sleep(for: .seconds(delay)) } catch { return }
+                        guard !Task.isCancelled, !account.hasLoaded else { break }
+                        await account.refresh(force: true)
+                    }
+                    guard !Task.isCancelled else { return }
+                    if recovering && account.failure == nil { readRecoveryID += 1 }
                     while !Task.isCancelled {
                         do { try await Task.sleep(for: .seconds(300)) } catch { return }
                         guard !Task.isCancelled else { return }
                         if account.isLoggedIn { await account.refresh() }
-                    }
-                }
-                .onChange(of: scenePhase) { _, phase in
-                    if phase == .active {
-                        Task {
-                            await account.refresh()
-                            if account.isLoggedIn { await account.inbox.refreshUnread() }
-                        }
                     }
                 }
                 #if targetEnvironment(macCatalyst)

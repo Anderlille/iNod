@@ -53,6 +53,7 @@ struct InboxUnreadCounts: Decodable {
     private let message: Int?
 
     var messages: Int { min(max(0, message ?? 0), max(0, all)) }
+    var notices: Int? { message == nil ? nil : max(0, all - messages) }
 
     init(all: Int, message: Int? = nil) {
         self.all = all

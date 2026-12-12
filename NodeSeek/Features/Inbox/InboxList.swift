@@ -17,9 +17,7 @@ struct InboxList<Item: Identifiable, LeadingContent: View, Row: View>: View {
     @State private var showsVerification = false
     /// Drives the spinner fixed above the list while the inbox reloads.
     @State private var isPullRefreshing = false
-    @State private var isPulling = false
-    @State private var pullDistance: CGFloat = 0
-    @State private var isAtTop = true
+    @State private var isAtTop = false
 
     var body: some View {
         Group {
@@ -98,17 +96,19 @@ struct InboxList<Item: Identifiable, LeadingContent: View, Row: View>: View {
         .scrollContentBackground(.hidden)
         .scrollEdgeEffectStyle(.soft, for: .top)
         .readableContentMargins()
-        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y <= 1 } action: { _, atTop in
+        .onScrollGeometryChange(for: Bool.self) { geometry in
+            geometry.contentOffset.y + geometry.contentInsets.top <= 1
+        } action: { _, atTop in
             isAtTop = atTop
         }
-        .modifier(PhonePullToRefresh(isRefreshing: isPullRefreshing, isAtTop: isAtTop,
-                                     isPulling: $isPulling, pullDistance: $pullDistance) {
+        .modifier(PhonePullToRefresh(isRefreshing: isPullRefreshing, isAtTop: isAtTop) {
             await refreshFromMenu()
         })
     }
 
     /// Keeps the spinner fixed above the list until the new rows have arrived.
     private func refreshFromMenu() async {
+        guard !isPullRefreshing else { return }
         isPullRefreshing = true
         defer { isPullRefreshing = false }
         await reload()

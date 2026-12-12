@@ -24,6 +24,31 @@ struct InboxServiceTests {
         let counts = try JSONDecoder().decode(InboxUnreadCounts.self, from: Data(#"{"all":4}"#.utf8))
         #expect(counts.all == 4)
         #expect(counts.messages == 0)
+        #expect(counts.notices == nil)
+    }
+
+    @Test func unchangedTotalStillRefreshesTheListThatGainedAnUnreadItem() async throws {
+        let site = try TestInboxWebsite()
+        let inbox = InboxService(website: site)
+        inbox.reset(userID: 1, unreadCount: 2)
+        site.currentUnreadCount = 2
+        site.currentUnreadMessageCount = 1
+        await inbox.refreshUnread()
+        try await inbox.loadThreads(userID: 1)
+        try await inbox.loadNotices(.replies, userID: 1)
+
+        site.currentUnreadMessageCount = 2
+        await inbox.refreshUnread()
+        #expect(inbox.unreadMessageCount == 2)
+        #expect(site.threadReads == 2)
+        #expect(site.noticeReads == [.replies])
+
+        site.currentUnreadMessageCount = 1
+        await inbox.refreshUnread()
+        #expect(inbox.unreadNoticeCount == 1)
+        #expect(site.threadReads == 2)
+        #expect(site.noticeReads == [.replies, .replies])
+        #expect(site.lastNoticeForce == true)
     }
 
     @Test func confirmedReadUpdatesConversationAndListEvenIfUnreadRefreshFails() async throws {

@@ -1,3 +1,7 @@
+public enum AttendanceSignInMode: String, Sendable {
+    case fixed, random
+}
+
 public struct AttendanceBoard: Decodable, Sendable {
     public let gain: Int?
     public let order: Int?

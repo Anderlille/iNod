@@ -17,6 +17,7 @@ struct ThreadView: View {
     private let sharedTabRow: ReaderTabRow?
     private let onClose: (() -> Void)?
     @Environment(AccountSession.self) private var account
+    @Environment(\.readRecoveryID) private var readRecoveryID
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
@@ -40,6 +41,9 @@ struct ThreadView: View {
     @State private var collectionError: (collected: Bool, revision: Int, message: String)?
     @State private var showsCollectionError = false
     @State private var requestedFloor: Int?
+    @State private var replyPullArmed = false
+    @State private var refreshingReplies = false
+    @State private var replyStatus: String?
     @State private var hasVisibleReplies = false
     @State private var threadHeadingHeight: CGFloat = 0
     @State private var scrollPosition = ScrollPosition(idType: Int.self)
@@ -154,9 +158,20 @@ struct ThreadView: View {
                     if !isLoading && error == nil {
                         if pages.loaded.upperBound < pages.total {
                             commentsLoader(for: pages.loaded.upperBound + 1, loadingEarlier: false)
-                        } else if pages.total > 1 {
-                            Text("没有更多评论了").font(.footnote).foregroundStyle(.secondary)
-                                .frame(maxWidth: .infinity).padding(.vertical, 8)
+                        } else {
+                            Group {
+                                if refreshingReplies {
+                                    ProgressView("正在刷新回复").tint(Color.seekGreen)
+                                } else {
+                                    Text(replyPullArmed ? "松开刷新最新回复" : (replyStatus ?? "上拉刷新最新回复"))
+                                }
+                            }
+                            .font(.footnote).foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .accessibilityAction(named: Text("刷新最新回复")) { startReplyRefresh() }
+                            .sensoryFeedback(trigger: replyPullArmed) { _, armed in
+                                armed ? .impact(weight: .light, intensity: 0.7) : nil
+                            }
                         }
                     }
                 }
@@ -164,8 +179,10 @@ struct ThreadView: View {
             .scrollTargetLayout()
             .frame(maxWidth: SeekLayout.readableWidth).frame(maxWidth: .infinity)
             .padding(.horizontal, SeekLayout.gutter).padding(.vertical, 12)
-            .background(TopOverscrollLock())
+            .background(TopOverscrollLock(canRefreshReplies: canRefreshReplies,
+                                          onArm: { replyPullArmed = $0 }, onRefresh: startReplyRefresh))
         }
+        .scrollBounceBehavior(.always, axes: .vertical)
         .gesture(PageSwipe(direction: .left, isEnabled: authorID != nil && !isWritingReply) { completed in
             if completed, let authorID { openMember(.profile(authorID)) }
         })
@@ -176,6 +193,7 @@ struct ThreadView: View {
         .onScrollPhaseChange { _, phase in
             if phase == .interacting || phase == .decelerating || phase == .animating { foldActionDock() }
             if phase == .interacting {
+                replyStatus = nil
                 if requestedFloor == heldFloor { requestedFloor = nil }
                 heldFloor = nil
             }
@@ -306,6 +324,13 @@ struct ThreadView: View {
         }
         .task(id: "\(post.id)|\(showsBlocked)|\(page)|\(refreshID)|\(account.revision)") { await load() }
         .menuRefreshable { await load(force: true) }
+        .task(id: refreshingReplies) {
+            if refreshingReplies { await refreshReplies() }
+        }
+        .task(id: readRecoveryID) {
+            guard readRecoveryID > 0, !isLoading, let error, LoadFailure(error).canRetryRead else { return }
+            await load(force: true, recovering: true)
+        }
         .task(id: requestedCommentPage) {
             if let requestedCommentPage { await loadCommentPage(requestedCommentPage) }
         }
@@ -313,6 +338,8 @@ struct ThreadView: View {
             if let reactionToPrepare { await prepare(reactionToPrepare.reaction, commentID: reactionToPrepare.commentID) }
         }
         .onDisappear {
+            refreshingReplies = false
+            replyPullArmed = false
             openingGallery?.cancel()
             requestedCommentPage = nil
             pendingReply = nil
@@ -385,13 +412,20 @@ struct ThreadView: View {
     }
 
     private func locateRequestedFloor() {
-        guard !isLoading, error == nil, detail?.postPage == page, let floor = requestedFloor else { return }
+        guard !isLoading, error == nil, let detail, detail.postPage == page, let floor = requestedFloor else { return }
         if floor > 0, page == 1, !hasVisibleReplies, hasVisibleFloor(floor) {
             // Lay out the first replies before SwiftUI estimates a target below a long post body.
             scrollPosition.scrollTo(y: threadHeadingHeight)
             return
         }
-        if !scrollToFloor(floor) { showMissingFloor() }
+        if !scrollToFloor(floor) {
+            if !showsBlocked, detail.comments.contains(where: { $0.floorIndex == floor && $0.blocked }) {
+                actionError = "这条回复已被屏蔽。"
+                showsActionError = true
+            } else {
+                showMissingFloor()
+            }
+        }
         requestedFloor = nil
     }
 
@@ -608,7 +642,7 @@ struct ThreadView: View {
 
     private func commentsLoader(for page: Int, loadingEarlier: Bool) -> some View {
         ThreadCommentsLoader(page: page, loadingEarlier: loadingEarlier, error: commentPageErrors[page],
-                             canLoad: requestedFloor == nil && requestedCommentPage == nil) {
+                             canLoad: requestedFloor == nil && requestedCommentPage == nil && !refreshingReplies) {
             guard requestedCommentPage == nil else { return }
             requestedCommentPage = page
         }
@@ -627,6 +661,7 @@ struct ThreadView: View {
         let loadingEarlier = requestedPage < loadedPages.lowerBound
         let sessionRevision = account.revision
         let force = commentPageErrors.removeValue(forKey: requestedPage) != nil
+            || (!loadingEarlier && requestedPage == pages?.total)
         do {
             let result = try await account.website.thread(id: post.id, page: requestedPage, includeBlocked: showsBlocked, force: force)
             try Task.checkCancellation()
@@ -661,14 +696,65 @@ struct ThreadView: View {
         self.error = error
     }
 
-    private func load(force: Bool = false) async {
+    private var canRefreshReplies: Bool {
+        guard let pages else { return false }
+        return pages.loaded.upperBound == pages.total && !isLoading && error == nil
+            && requestedFloor == nil && requestedCommentPage == nil && !isWritingReply && !refreshingReplies
+    }
+
+    private func startReplyRefresh() {
+        guard canRefreshReplies else { return }
+        replyStatus = nil
+        refreshingReplies = true
+    }
+
+    private func refreshReplies() async {
+        defer { refreshingReplies = false }
+        guard let last = pages?.loaded.upperBound else { return }
+        let operation = loadID
+        let revision = account.revision
+        let kind = threadKind
+        do {
+            let result = try await account.website.thread(id: post.id, page: last, includeBlocked: showsBlocked,
+                                                          force: true, summary: post)
+            try Task.checkCancellation()
+            guard loadID == operation, threadKind == kind, account.revision == revision else { return }
+            account.synchronizeAfterRequest(expectedRevision: revision)
+            guard account.revision == revision else { return }
+            guard let added = pages?.refreshLastPage(result) else { throw SiteError.invalidResponse }
+            let visible = added.filter { showsBlocked || !$0.blocked }
+            if !visible.isEmpty {
+                commentImagePages.append(ImageGallery.prepareCommentImages(visible))
+            }
+            // The regular next-page loader takes over when the thread has grown past this page.
+            if result.postPageCount > last {
+                replyStatus = nil
+                requestedCommentPage = last + 1
+            } else {
+                replyStatus = visible.isEmpty ? "已是最新回复" : "新增 \(visible.count) 条回复"
+            }
+        } catch is CancellationError {
+        } catch {
+            guard !Task.isCancelled, loadID == operation, account.revision == revision, threadKind == kind else { return }
+            replyStatus = "刷新失败，请重新上拉"
+        }
+    }
+
+    private func load(force: Bool = false, recovering: Bool = false) async {
         let key = account.website.threadKey(id: post.id, page: page, includeBlocked: showsBlocked, viewerID: account.user?.id)
-        let force = force || (loadedRefreshID != nil && loadedRefreshID != refreshID)
+        // A notification can be newer than the one-minute thread cache.
+        let target = requestedFloor.flatMap { $0 > 0 ? $0 : nil }
+        let force = force || target != nil || (loadedRefreshID != nil && loadedRefreshID != refreshID)
         if !force, loadedKey == key, loadedRefreshID == refreshID, detail != nil, error == nil { return }
+        replyStatus = nil
+        replyPullArmed = false
+        refreshingReplies = false
         let operation = UUID()
         loadID = operation
-        requestedCommentPage = nil
-        commentPageErrors.removeAll()
+        if !recovering {
+            requestedCommentPage = nil
+            commentPageErrors.removeAll()
+        }
         if loadedKey != key { setDetail(nil) }
         loadedKey = key
         if detail == nil, let cached: PostDetail = account.website.cached(key: key) { setDetail(cached) }
@@ -680,13 +766,28 @@ struct ThreadView: View {
         let sessionRevision = account.revision
         let collectionRevision = account.collections.revision
         do {
-            let result = try await account.website.thread(id: post.id, page: page, includeBlocked: showsBlocked,
+            let requestedPage = page
+            var result = try await account.website.thread(id: post.id, page: requestedPage, includeBlocked: showsBlocked,
                                                           force: force, summary: post)
+            // A newly published reply may still be absent from an in-flight page response.
+            if let target, result.postPage != requestedPage || !result.comments.contains(where: { $0.floorIndex == target }) {
+                try await Task.sleep(for: .milliseconds(800))
+                guard loadID == operation, account.revision == sessionRevision, page == requestedPage,
+                      threadKind == key.kind else { return }
+                if requestedFloor == target {
+                    result = try await account.website.thread(id: post.id, page: requestedPage, includeBlocked: showsBlocked,
+                                                              force: true, summary: post)
+                }
+            }
             try Task.checkCancellation()
-            guard loadID == operation, threadKind == key.kind else { return }
+            guard loadID == operation, page == requestedPage, threadKind == key.kind else { return }
             account.synchronizeAfterRequest(expectedRevision: sessionRevision)
             guard account.revision == sessionRevision else { return }
-            setDetail(result)
+            if !recovering || pages == nil || pages?.loaded == (page...page) { setDetail(result) }
+            if let target, requestedFloor == target, result.postPage != requestedPage {
+                requestedFloor = nil
+                showMissingFloor()
+            }
             account.collections.observe([post.id], collected: result.collected == true, expectedRevision: collectionRevision)
             if let date = result.comments.first(where: { $0.floorIndex == 0 })?.time.date { createdDate = date }
         } catch is CancellationError { }

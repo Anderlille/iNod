@@ -4,6 +4,7 @@ import SwiftUI
 struct ForumImageView: View {
     let url: URL
     let alt: String
+    var destination: URL?
     var size: ForumImageLoader.Size = .full
     var onOpenImages: ((ImageGallery) -> Void)?
     @Environment(\.defersForumImagesUntilVisible) private var defersLoading
@@ -13,17 +14,31 @@ struct ForumImageView: View {
     var body: some View {
         let item = ImageGallery.Item(url: url, alt: alt)
         ForumImageContent(url: url, size: size, defersLoading: defersLoading, prioritized: defersLoading || size == .thumbnail) { image in
-            Button {
+            let preview = {
                 let opened = ImageGallery(items: [item], startIndex: 0, initialImage: image, source: source)
                 if let onOpenImages { onOpenImages(opened) }
                 else { gallery = opened }
-            } label: {
-                Image(image, scale: 1, label: Text(verbatim: item.label)).resizable().scaledToFit()
-                    .clipShape(.rect(cornerRadius: 12))
+            }
+            let picture = Image(image, scale: 1, label: Text(verbatim: item.label))
+                .resizable()
+                .aspectRatio(CGFloat(image.width) / CGFloat(image.height), contentMode: .fit)
+                .frame(maxWidth: .infinity)
+                .clipShape(.rect(cornerRadius: 12))
+            Group {
+                if let destination {
+                    Link(destination: destination) { picture }
+                        .contextMenu {
+                            Button("查看大图", action: preview)
+                            Link("打开链接", destination: destination)
+                        }
+                        .accessibilityHint("打开链接，长按可查看大图")
+                } else {
+                    Button(action: preview) { picture }
+                        .accessibilityHint("打开全屏图片")
+                }
             }
             .matchedTransitionSource(id: source, in: source) { $0.clipShape(.rect(cornerRadius: 12)) }
             .buttonStyle(.plain)
-            .accessibilityHint("打开全屏图片")
         }
         .id(url)
         .fullScreenCover(item: $gallery) { ImageViewer(gallery: $0, initialImageIsThumbnail: size == .thumbnail) }

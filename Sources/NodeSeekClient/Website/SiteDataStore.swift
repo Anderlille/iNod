@@ -61,11 +61,14 @@ public final class SiteDataStore {
 
     func bootstrap(force: Bool = false) async throws -> AuthenticationSnapshot {
         if let bootstrapTask { return try await bootstrapTask.task.value }
-        if !force, let snapshot, let bootstrapDate, Date.now.timeIntervalSince(bootstrapDate) < 60 { return snapshot }
+        if !force, !reader.needsPageRecovery, let snapshot, let bootstrapDate, Date.now.timeIntervalSince(bootstrapDate) < 60 { return snapshot }
         let id = UUID()
         let epoch = generation
         let task = Task { @MainActor in
-            let result = try await loadAuthentication()
+            let result = try await ReadRecovery.read {
+                guard self.generation == epoch else { throw CancellationError() }
+                return try await self.loadAuthentication()
+            }
             try Task.checkCancellation()
             guard generation == epoch else { throw CancellationError() }
             if snapshot?.user?.id != result.user?.id { identityDidChange() }
@@ -121,7 +124,7 @@ public final class SiteDataStore {
     private func authenticationForRead() async throws -> AuthenticationSnapshot {
         // The app checks authentication on activation and in the foreground.
         // Opening a page can use the established session without another home-page request.
-        if let snapshot, reader.authentication?.user?.id == snapshot.user?.id { return snapshot }
+        if !reader.needsPageRecovery, let snapshot, reader.authentication?.user?.id == snapshot.user?.id { return snapshot }
         return try await bootstrap()
     }
 
@@ -333,7 +336,16 @@ public final class SiteDataStore {
         if let existing = requests[key] { request = existing }
         else {
             request = (UUID(), Task { @MainActor in
-                let data = try await fetch()
+                let data = try await ReadRecovery.read {
+                    guard self.generation == epoch else { throw CancellationError() }
+                    // All reads interrupted by the same WebKit termination share one replacement page.
+                    if self.reader.needsPageRecovery {
+                        _ = try await self.bootstrap()
+                        try Task.checkCancellation()
+                        guard self.generation == epoch else { throw CancellationError() }
+                    }
+                    return try await fetch()
+                }
                 try Task.checkCancellation()
                 guard self.generation == epoch else { throw CancellationError() }
                 let value = try JSONDecoder().decode(Value.self, from: data)

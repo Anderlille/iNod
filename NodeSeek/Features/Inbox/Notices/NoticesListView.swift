@@ -51,19 +51,20 @@ struct NoticesListView: View {
         .onAppear { isVisible = true }
         .onDisappear { isVisible = false }
         .task {
-            await load()
+            await load(force: true)
             hasLoadedOnce = !Task.isCancelled
         }
-        .task(id: isSelected) {
-            guard isSelected else { return }
+        .task(id: isSelected && scenePhase.isPollingActive) {
+            guard isSelected, scenePhase.isPollingActive else { return }
             while !Task.isCancelled {
-                do { try await Task.sleep(for: .seconds(30)) } catch { return }
+                // Unread increases refresh loaded lists. Also reconcile when the total stays the same.
+                do { try await Task.sleep(for: .seconds(12)) } catch { return }
                 guard !Task.isCancelled, scenePhase.isPollingActive else { continue }
                 await load(force: true)
             }
         }
-        .onChange(of: scenePhase) { previous, phase in
-            if previous != .active, phase == .active, isSelected, isVisible, hasLoadedOnce {
+        .onChange(of: isSelected && scenePhase.isPollingActive) { _, active in
+            if active, isVisible, hasLoadedOnce {
                 Task { await load(force: true) }
             }
         }

@@ -22,6 +22,20 @@ public struct ThreadPages: Sendable {
         }
     }
 
+    /// Re-read the current tail without replacing earlier pages or repeating promoted replies.
+    public mutating func refreshLastPage(_ page: PostDetail) -> [ForumComment]? {
+        guard page.postId == detail.postId, page.postPage == loaded.upperBound,
+              loaded.upperBound == total else { return nil }
+        var ids = Set(detail.comments.map(\.id))
+        var floors = Set(detail.comments.map(\.floorIndex))
+        let added = page.comments.filter {
+            $0.floorIndex > 0 && ids.insert($0.id).inserted && floors.insert($0.floorIndex).inserted
+        }
+        detail.comments.append(contentsOf: added)
+        total = max(loaded.upperBound, page.postPageCount)
+        return added
+    }
+
     /// Returns the newly inserted comments, including an empty list for an all-duplicate page.
     public mutating func merge(_ page: PostDetail, requestedPage: Int) -> [ForumComment]? {
         guard page.postId == detail.postId, page.postPage == requestedPage, canLoad(requestedPage) else { return nil }

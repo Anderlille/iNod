@@ -108,6 +108,45 @@ final class ThreadHistoryTests: XCTestCase {
         return server
     }
 
+    func testPullingUpAtTheEndAppendsRepliesWithoutJumpingToThePost() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        let stale = try JSONSerialization.data(withJSONObject: threadPage(3, floors: 21...29))
+        app.launchEnvironment["NODESEEK_UI_TEST_WEBSITE"] = try websiteFixture(notificationFloor: 29, staleThirdPage: stale)
+        app.launch()
+        let notifications = ForumFixture.tab("通知", in: app)
+        XCTAssertTrue(notifications.waitForExistence(timeout: 10))
+        notifications.tap()
+        let notice = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", title, "回复了你")).firstMatch
+        XCTAssertTrue(notice.waitForExistence(timeout: 5))
+        notice.tap()
+        let footer = app.staticTexts["上拉刷新最新回复"]
+        XCTAssertTrue(footer.wait(for: \.isHittable, toEqual: true, timeout: 6))
+        let scroll = app.scrollViews.firstMatch
+        let start = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
+        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -160)))
+        let last = ForumFixture.threadText(replyText(30), in: app)
+        XCTAssertTrue(last.waitForExistence(timeout: 5))
+        XCTAssertTrue(ForumFixture.threadText(replyText(29), in: app).isHittable)
+    }
+
+    func testNotificationArrivesBeforeTheReplyAppearsOnTheThreadPage() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        let stale = try JSONSerialization.data(withJSONObject: threadPage(3, floors: 21...21))
+        app.launchEnvironment["NODESEEK_UI_TEST_WEBSITE"] = try websiteFixture(staleThirdPage: stale)
+        app.launch()
+        let notifications = ForumFixture.tab("通知", in: app)
+        XCTAssertTrue(notifications.waitForExistence(timeout: 10))
+        notifications.tap()
+        let notice = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", title, "回复了你")).firstMatch
+        XCTAssertTrue(notice.waitForExistence(timeout: 5))
+        notice.tap()
+        let reply = ForumFixture.threadText(replyText(22), in: app)
+        XCTAssertTrue(reply.wait(for: \.isHittable, toEqual: true, timeout: 6))
+        XCTAssertFalse(app.alerts.staticTexts["没有找到这条回复。"].exists)
+    }
+
     func testReplyNotificationCanScrollBackToEarlierPagesAndPostBody() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -161,7 +200,7 @@ final class ThreadHistoryTests: XCTestCase {
     private func replyText(_ floor: Int) -> String { "第 \(floor) 楼的回复" }
 
     private func websiteFixture(openingMarkdown: String? = nil, showsCarousel: Bool = false,
-                                notificationFloor: Int = 22, pageCount: Int = 3) throws -> String {
+                                notificationFloor: Int = 22, pageCount: Int = 3, staleThirdPage: Data? = nil) throws -> String {
         let pinnedPost: [String: Any] = ["id": 123, "title": title, "author": "楼主", "authorID": 101,
             "avatar": "", "category": "日常", "categoryKey": "daily", "views": 100, "replies": 30,
             "activityDate": timestamp, "pinned": true]
@@ -186,10 +225,13 @@ final class ThreadHistoryTests: XCTestCase {
             responses["https://www.nodeseek.com/post-123-2"] = threadPage(2, floors: 11...20)
             responses["https://www.nodeseek.com/post-123-3"] = threadPage(3, floors: 21...30)
         }
-        let fixture: [String: Any] = [
+        var fixture: [String: Any] = [
             "authentication": ["ready": true, "user": ["id": 101, "name": "楼主"]],
             "responses": try responses.mapValues { try JSONSerialization.data(withJSONObject: $0).base64EncodedString() }
         ]
+        if let staleThirdPage {
+            fixture["responseSteps"] = ["https://www.nodeseek.com/post-123-3": [["data": staleThirdPage.base64EncodedString()]]]
+        }
         return String(decoding: try JSONSerialization.data(withJSONObject: fixture), as: UTF8.self)
     }
 

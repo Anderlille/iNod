@@ -13,7 +13,6 @@ struct ConversationView: View {
     private var conversation: ConversationData? { account.inbox.conversations[peer.id] }
     @State private var draft = MessageDraft()
     @State private var draftLoaded = false
-    @State private var hasLoadedOnce = false
     @State private var isVisible = false
     @State private var isNearBottom = true
     @State private var hasNewMessages = false
@@ -102,19 +101,13 @@ struct ConversationView: View {
         }
         .onDisappear { isVisible = false }
         .onChange(of: draft) { if draftLoaded { MessageDraftStore.save(draft, ownerID: userID, peerID: peer.id) } }
-        .task {
-            let shouldForce = hasLoadedOnce
-            hasLoadedOnce = true
-            await load(force: shouldForce, replacingCurrentLoad: true)
+        .task(id: scenePhase.isPollingActive) {
+            guard scenePhase.isPollingActive else { return }
+            await load(force: true, replacingCurrentLoad: true)
             while !Task.isCancelled {
-                do { try await Task.sleep(for: .seconds(error == nil ? 4 : 15)) } catch { return }
+                do { try await Task.sleep(for: .seconds(error == nil ? 2 : 15)) } catch { return }
                 guard !Task.isCancelled, scenePhase.isPollingActive else { continue }
                 await load(force: true)
-            }
-        }
-        .onChange(of: scenePhase) { previous, phase in
-            if previous != .active, phase == .active, isVisible, hasLoadedOnce {
-                Task { await load(force: true) }
             }
         }
         .onChange(of: account.inbox.unreadMessageCount) { previous, count in

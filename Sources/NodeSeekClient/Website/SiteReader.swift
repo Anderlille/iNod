@@ -7,6 +7,7 @@ import WebKit
 @Observable
 final class SiteReader {
     private var storedPage: WebPage?
+    private(set) var needsPageRecovery = false
     var page: WebPage {
         if let storedPage { return storedPage }
         let page = SitePage.make()
@@ -22,6 +23,7 @@ final class SiteReader {
     private static let firstDocument = NodeSeekRoute.feed(category: "", sort: .replyTime, page: 1).url
 
     func resetAuthentication() {
+        needsPageRecovery = false
         operationID = UUID()
         authentication = nil
         loadedDocument = nil
@@ -104,7 +106,17 @@ final class SiteReader {
         } catch(e) { return JSON.stringify({__error:e.message||String(e)}); }
         """#
         let requestPage = page
-        let result = try await requestPage.callJavaScript(boundedScript, arguments: arguments)
+        let result: Any?
+        do {
+            result = try await requestPage.callJavaScript(boundedScript, arguments: arguments)
+        } catch {
+            // Discard only the failed page. SitePage.make reuses the persistent website data store.
+            if ReadRecovery.terminated(error), requestPage === storedPage {
+                resetAuthentication()
+                needsPageRecovery = true
+            }
+            throw error
+        }
         guard requestPage === storedPage else { throw CancellationError() }
         return result
     }
@@ -156,6 +168,7 @@ final class SiteReader {
             }
         }
         guard let authentication else { throw SiteError.invalidResponse }
+        needsPageRecovery = false
         return authentication
     }
 
@@ -200,6 +213,7 @@ final class SiteReader {
             loadedDocument = nil
             do { return try readDocument(await runScript(SiteScripts.loadedDocument(extraction))) }
             catch is CancellationError { throw CancellationError() }
+            catch where ReadRecovery.terminated(error) { throw error }
             catch { }
             needsWebsite = false
         }

@@ -6,8 +6,16 @@ import UIKit
 /// and while the page rubber-bands from that pull it keeps losing. So while a finger is down the page
 /// can't be pulled past its top, and a pull the system didn't pick up closes the post itself.
 struct TopOverscrollLock: UIViewRepresentable {
+    var canRefreshReplies: Bool
+    var onArm: (Bool) -> Void
+    var onRefresh: () -> Void
+
     func makeUIView(context: Context) -> LockView { LockView() }
-    func updateUIView(_ view: LockView, context: Context) { }
+    func updateUIView(_ view: LockView, context: Context) {
+        view.canRefreshReplies = canRefreshReplies
+        view.onArm = onArm
+        view.onRefresh = onRefresh
+    }
 
     final class LockView: UIView {
         /// How far the finger travels past the top before the post closes.
@@ -15,6 +23,13 @@ struct TopOverscrollLock: UIViewRepresentable {
         private var observation: NSKeyValueObservation?
         private weak var scrollView: UIScrollView?
         private var pullStart: CGFloat?
+        var canRefreshReplies = false
+        var onArm: ((Bool) -> Void)?
+        var onRefresh: (() -> Void)?
+        private var startedAtBottom = false
+        private var armed = false {
+            didSet { if armed != oldValue { onArm?(armed) } }
+        }
 
         override init(frame: CGRect) {
             super.init(frame: frame)
@@ -38,7 +53,30 @@ struct TopOverscrollLock: UIViewRepresentable {
         }
 
         @objc private func pan(_ recognizer: UIPanGestureRecognizer) {
-            if recognizer.state == .began { pullStart = nil }
+            guard let scrollView else { return }
+            let inset = scrollView.adjustedContentInset
+            let bottom = max(-inset.top, scrollView.contentSize.height - scrollView.bounds.height + inset.bottom)
+            let distance = scrollView.contentOffset.y - bottom
+            let movement = recognizer.translation(in: scrollView.superview)
+            switch recognizer.state {
+            case .began:
+                pullStart = nil
+                armed = false
+                // Only a new upward pull at the end qualifies, never momentum from reading.
+                startedAtBottom = canRefreshReplies && distance >= -1 && movement.y <= 0
+            case .changed:
+                if !canRefreshReplies || distance < -1 { startedAtBottom = false }
+                armed = startedAtBottom && distance >= 36 && -movement.y > abs(movement.x)
+            case .ended:
+                let refresh = armed && canRefreshReplies && -movement.y > abs(movement.x)
+                armed = false
+                startedAtBottom = false
+                if refresh { onRefresh?() }
+            case .cancelled, .failed:
+                armed = false
+                startedAtBottom = false
+            default: break
+            }
         }
 
         private func offsetChanged(_ scrollView: UIScrollView) {

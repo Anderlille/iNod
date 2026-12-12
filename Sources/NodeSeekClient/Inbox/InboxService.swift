@@ -8,6 +8,7 @@ public final class InboxService {
     private var unreadCounts = InboxUnreadCounts(all: 0)
     public var unreadCount: Int { unreadCounts.all }
     public var unreadMessageCount: Int { unreadCounts.messages }
+    public var unreadNoticeCount: Int? { unreadCounts.notices }
     public private(set) var threads: AccountPage<MessageThread>?
     public private(set) var conversations: [Int: ConversationData] = [:]
     public private(set) var notices: [NoticeKind: AccountPage<ForumNotice>] = [:]
@@ -42,29 +43,33 @@ public final class InboxService {
         outboxes.removeAll()
     }
 
-    public func refreshUnread() async {
-        guard let userID else { return }
+    @discardableResult
+    public func refreshUnread() async -> Bool {
+        guard let userID else { return false }
         let version = changes
-        let currentSession = session
-        let previousNoticeCount = unreadCount - unreadMessageCount
-        let previousMessageCount = unreadMessageCount
         do {
             let counts = try await website.unreadCounts(userID: userID)
-            guard version == changes, !Task.isCancelled else { return }
+            // A concurrent mark-read supersedes these counts, but the network is healthy.
+            guard version == changes, !Task.isCancelled else { return true }
+            let previous = unreadCounts
             unreadCounts = counts
-            if unreadCount - unreadMessageCount > previousNoticeCount || unreadMessageCount > previousMessageCount,
-               currentSession == session {
-                await refreshLoadedLists(userID: userID)
+            if let notices = counts.notices {
+                await refreshLoadedLists(userID: userID, messages: counts.messages > previous.messages,
+                                         activity: notices > (previous.notices ?? 0))
+            } else if counts.all > previous.all {
+                // Without a breakdown either list could contain the new item.
+                await refreshLoadedLists(userID: userID, messages: true, activity: true)
             }
-        } catch { }
+            return true
+        } catch { return false }
     }
 
-    private func refreshLoadedLists(userID: Int) async {
+    private func refreshLoadedLists(userID: Int, messages: Bool, activity: Bool) async {
         var tasks: [Task<Void, Never>] = []
-        if threads != nil {
+        if messages, threads != nil {
             tasks.append(Task { try? await loadThreads(userID: userID, force: true) })
         }
-        for kind in notices.keys {
+        for kind in notices.keys where activity {
             tasks.append(Task { try? await loadNotices(kind, userID: userID, force: true) })
         }
         for task in tasks {
