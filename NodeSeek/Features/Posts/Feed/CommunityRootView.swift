@@ -6,6 +6,12 @@ import UIKit
 /// The community feed and its reader share the same selection across display sizes.
 struct CommunityRootView: View {
     @Environment(AccountSession.self) private var account
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dynamicTypeSize) private var dynamicType
+    @Environment(\.pageRefresh) private var pageRefresh
+    @Environment(\.readRecoveryID) private var recoveryID
+    @AppStorage("feed.useUIKitZoom") private var useUIKitZoom = true
+    @State private var zoomPresenter = FeedZoomPresenter()
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.tabBarPlacement) private var tabPlacement
     let sharedTabRow: ReaderTabRow?
@@ -28,8 +34,10 @@ struct CommunityRootView: View {
 
     var body: some View {
         community
+            .onChange(of: recoveryID) { _, id in zoomPresenter.updateRecovery(id) }
             .onChange(of: account.user?.id) { previous, current in
                 if previous != nil, previous != current {
+                    zoomPresenter.closeForAccountChange()
                     select(nil)
                     compactPath = NavigationPath()
                 }
@@ -146,14 +154,19 @@ struct CommunityRootView: View {
     }
 
     private var compactLayout: some View {
-        ForumNavigationStack(
+        let nativeZoom = SeekDevice.isPhone && useUIKitZoom ? zoomPresenter : nil
+        return ForumNavigationStack(
             path: $compactPath,
-            onOpenRootPost: {
-                ThreadReturnTrace.record("feed opens thread")
-                selectedPost = $0
+            onOpenRootPost: { post in
+                if let nativeZoom, nativeZoom.present(post, account: account, recoveryID: recoveryID,
+                                                      refresh: pageRefresh, colorScheme: colorScheme,
+                                                      dynamicType: dynamicType) { return true }
+                ThreadReturnTrace.record("SwiftUI Zoom push")
+                selectedPost = post
+                return false
             }
         ) {
-            FeedView(scrollToTopRequest: scrollToTopRequest)
+            FeedView(scrollToTopRequest: scrollToTopRequest, zoomPresenter: nativeZoom)
         }
         // A canvas-coloured backstop behind the compact feed, so no system background can show through.
         .background(Color.seekCanvas)

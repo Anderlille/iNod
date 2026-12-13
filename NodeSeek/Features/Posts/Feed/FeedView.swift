@@ -8,6 +8,7 @@ struct FeedView: View {
     var isLinkedPage = false
     var selectedPostID: Int? = nil
     let scrollToTopRequest: UUID?
+    private let zoomPresenter: FeedZoomPresenter?
     @Environment(\.openPost) private var openPost
     @Environment(\.openMemberDestination) private var openMember
     @Environment(AccountSession.self) private var account
@@ -65,13 +66,15 @@ struct FeedView: View {
         initialQuery: String = "",
         isLinkedPage: Bool = false,
         selectedPostID: Int? = nil,
-        scrollToTopRequest: UUID? = nil
+        scrollToTopRequest: UUID? = nil,
+        zoomPresenter: FeedZoomPresenter? = nil
     ) {
         self.isSearch = isSearch
         self.recommended = recommended
         self.isLinkedPage = isLinkedPage
         self.selectedPostID = selectedPostID
         self.scrollToTopRequest = scrollToTopRequest
+        self.zoomPresenter = zoomPresenter
         _category = State(initialValue:initialCategory)
         let remembered = UserDefaults.standard.string(forKey: Self.sortKey).flatMap(FeedSort.init(rawValue:))
         _sort = State(initialValue: Self.remembersSort(isSearch: isSearch, isLinkedPage: isLinkedPage) ? remembered ?? initialSort : initialSort)
@@ -459,6 +462,10 @@ struct FeedView: View {
         return Button { selectPost(post) } label: { PostRow(post: post, isSelected: isSelected) }
             .buttonStyle(.seekCard)
             .background {
+                if let zoomPresenter {
+                    FeedZoomPresenter.Source(presenter: zoomPresenter, postID: post.id)
+                        .allowsHitTesting(false)
+                }
                 if SeekDevice.isPhone, pinnedPosts.isEmpty, post.id == posts.first?.id {
                     FeedTopBoundary().allowsHitTesting(false)
                 }

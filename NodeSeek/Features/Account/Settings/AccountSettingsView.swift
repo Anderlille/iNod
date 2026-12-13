@@ -8,6 +8,7 @@ struct AccountSettingsView: View {
     @AppStorage("appearance") private var appearance = AppAppearance.system
     @AppStorage("feed.density") private var density = FeedDensity.standard
     @AppStorage("feed.titleLines") private var titleLines = FeedTitleLines.three
+    @AppStorage("feed.useUIKitZoom") private var useUIKitZoom = true
     @AppStorage("showsBlockedContent") private var showsBlocked = false
     @State private var confirmsSignOut = false
     @State private var showsSwitchAccount = false
@@ -176,6 +177,17 @@ struct AccountSettingsView: View {
                 }
                 .padding(.vertical, 2)
                 .settingsRowStyle(alignSeparator: false)
+
+                Toggle(isOn: $useUIKitZoom) {
+                    SettingsRowContent(
+                        title: "UIKit 缩放转场",
+                        subtitle: "从首页打开帖子时使用 UIKit，关闭后使用原来的 SwiftUI 缩放转场",
+                        symbol: .inkReadPost
+                    )
+                }
+                .tint(Color.seekGreen)
+                .accessibilityIdentifier("settings-uikit-zoom")
+                .settingsRowStyle()
 
                 NavigationLink {
                     WebsitePreferencesView(userID: userID)
