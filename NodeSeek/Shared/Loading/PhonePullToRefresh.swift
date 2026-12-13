@@ -10,8 +10,11 @@ struct PhonePullToRefresh: ViewModifier {
     let isRefreshing: Bool
     let isAtTop: Bool
     let action: () async -> Void
-    /// Distance from the top of the list to the indicator; the feed moves it below the pinned bar.
-    var indicatorOffset: CGFloat = 8
+    enum Placement {
+        case top
+        case belowPins(CGFloat?)
+    }
+    var placement: Placement = .top
 
     @GestureState private var dragActive = false
     @State private var drag = PullDrag()
@@ -90,10 +93,24 @@ struct PhonePullToRefresh: ViewModifier {
                 .overlay(alignment: .top) {
                     // The knob is pinned here; only its angle and opacity change during the pull.
                     if isAtTop && (isRefreshing || (!drag.blocked && drag.distance > 16)) {
-                        SeekRefreshBadge(progress: isRefreshing ? 1 : pullProgress, isRefreshing: isRefreshing)
-                            .padding(.top, indicatorOffset)
-                            .allowsHitTesting(false)
-                            .accessibilityHidden(true)
+                        GeometryReader { overlay in
+                            // The list and its overlay can start on different sides of the safe area.
+                            // Convert the edge into the overlay's coordinates exactly once.
+                            let origin = overlay.frame(in: .global).minY
+                            let top: CGFloat? = switch placement {
+                            case .top: 8
+                            case .belowPins(let bottom): bottom.map { $0 - origin + 4 }
+                            }
+                            if let top, top >= 0 {
+                                SeekRefreshBadge(progress: isRefreshing ? 1 : pullProgress, isRefreshing: isRefreshing)
+                                    .accessibilityElement(children: .ignore)
+                                    .accessibilityLabel("正在刷新")
+                                    .accessibilityIdentifier("refresh-badge")
+                                    .accessibilityHidden(!isRefreshing)
+                                    .position(x: overlay.size.width / 2, y: top + SeekRefreshBadge.diameter / 2)
+                            }
+                        }
+                        .allowsHitTesting(false)
                     }
                 }
         } else {

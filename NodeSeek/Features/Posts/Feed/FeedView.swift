@@ -48,8 +48,7 @@ struct FeedView: View {
     @State private var pendingRefresh: (request: String, result: FeedPage)?
     @State private var isPullRefreshing = false
     @State private var isAtTop = false
-    @Namespace private var feedViewport
-    @State private var pinnedBarBottom: CGFloat?
+    @State private var pinnedBarBottomGlobal: CGFloat?
     @State private var isSearchExpanded = false
     @FocusState private var isSearchFocused: Bool
     @ScaledMetric(relativeTo: .body) private var actionSymbolSize = 20.0
@@ -252,7 +251,6 @@ struct FeedView: View {
         let isSwitchingVisibility = !matchesVisibility && (!isSearch || !submittedQuery.isEmpty)
         let verticalMargin: CGFloat = recommended ? 8 : 6
         let hasPins = matchesVisibility && !pinnedPosts.isEmpty
-        let viewport = feedViewport
         let atTop = isAtTop
         return List {
             if let error, hasContent {
@@ -280,10 +278,11 @@ struct FeedView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background { FeedTopBoundary().allowsHitTesting(false) }
                             .onGeometryChange(for: CGFloat?.self) { proxy in
-                                atTop ? proxy.frame(in: .named(viewport)).maxY : nil
+                                atTop ? proxy.frame(in: .global).maxY : nil
                             } action: { bottom in
-                                if let bottom, bottom > 0 { pinnedBarBottom = bottom }
+                                pinnedBarBottomGlobal = bottom
                             }
+                            .onDisappear { pinnedBarBottomGlobal = nil }
                             .listRowSeparator(.hidden)
                             .listRowBackground(Color.clear)
                             .listRowInsets(EdgeInsets(top: PostRow.listVerticalInset, leading: 16,
@@ -379,10 +378,9 @@ struct FeedView: View {
                 }
             }
         }
-        .coordinateSpace(name: viewport)
         .modifier(PhonePullToRefresh(isRefreshing: isPullRefreshing, isAtTop: isAtTop,
                                      action: { await refreshFromMenu() },
-                                     indicatorOffset: hasPins ? (pinnedBarBottom ?? (verticalMargin + PostRow.listVerticalInset + 22)) + 4 : 8))
+                                     placement: hasPins ? .belowPins(pinnedBarBottomGlobal) : .top))
         .gesture(TapGesture().onEnded { foldSearchIfEmpty() },
                  including: isSearchExpanded && !isSearch ? .all : .subviews)
         .onAppear { isSearchFocused = false }

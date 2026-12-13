@@ -2,6 +2,37 @@ import XCTest
 
 @MainActor
 final class PageSwipeTests: XCTestCase {
+    func testRefreshBadgeSitsFourPointsBelowPinnedBar() throws {
+        continueAfterFailure = false
+        let pin: [String: Any] = [
+            "id": 400, "title": ForumFixture.announcementTitle, "author": "楼主", "authorID": 101,
+            "avatar": "", "category": "日常", "categoryKey": "daily", "views": 100, "replies": 6,
+            "activityDate": "2025-01-04T12:00:00.000Z", "pinned": true
+        ]
+        var post = pin
+        post["id"] = ForumFixture.threadID
+        post["title"] = ForumFixture.threadTitle
+        post["pinned"] = false
+        let feed: [String: Any] = ["posts": [post], "pinnedPosts": [pin], "hasNextPage": false]
+        let data = try JSONSerialization.data(withJSONObject: feed).base64EncodedString()
+        let app = ForumFixture.launch(responseSteps: [
+            "https://www.nodeseek.com/?sortBy=replyTime": [
+                ["data": data], ["data": data, "delayMilliseconds": 6000]
+            ]
+        ])
+        let bar = app.buttons["展开置顶帖"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 10))
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 140)))
+        let badge = app.descendants(matching: .any)["refresh-badge"]
+        XCTAssertTrue(badge.waitForExistence(timeout: 4))
+        let frame = badge.frame
+        XCTAssertEqual(frame.minY - bar.frame.maxY, 4, accuracy: 1)
+        XCTAssertEqual(frame.midX, bar.frame.midX, accuracy: 1)
+        XCTAssertEqual(frame.height, 22, accuracy: 1)
+        capture(app, named: "feed-refresh-below-pins")
+    }
+
     func testSwipingLeftOnThreadOpensAuthorProfile() {
         continueAfterFailure = false
         let app = ForumFixture.launchThread()
