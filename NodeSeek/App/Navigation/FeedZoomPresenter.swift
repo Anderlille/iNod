@@ -39,7 +39,7 @@ final class FeedZoomPresenter {
     }
 
     @MainActor @Observable
-    private final class Session {
+    fileprivate final class Session {
         var path = NavigationPath()
         var recoveryID: Int
         init(recoveryID: Int) { self.recoveryID = recoveryID }
