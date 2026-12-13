@@ -107,6 +107,9 @@ struct PhonePullToRefresh: ViewModifier {
                         }
                 )
                 .onChange(of: dragActive) { _, active in
+                    if allowsPullAfterScroll {
+                        ThreadReturnTrace.recordIfSampling("feed drag=\(active) pull=\(drag.ownsPull)")
+                    }
                     // System cancellation resets GestureState without calling onEnded.
                     if !active { drag = PullDrag() }
                 }
@@ -154,6 +157,7 @@ struct FeedTopBoundary: UIViewRepresentable {
             var ancestor = superview
             while let view = ancestor, !(view is UIScrollView) { ancestor = view.superview }
             guard let list = ancestor as? UIScrollView else { return }
+            ThreadReturnTrace.trackFeed(list)
             observation = list.observe(\.contentOffset, options: [.initial, .new]) { list, _ in
                 MainActor.assumeIsolated {
                     guard list.isTracking || list.isDragging || list.isDecelerating else { return }

@@ -366,7 +366,10 @@ struct FeedView: View {
         // a search with results only drops the keyboard.
         .scrollDismissesKeyboard(.immediately)
         .onScrollPhaseChange { _, phase in
-            if phase == .interacting { foldSearchIfEmpty() }
+            if phase == .interacting {
+                ThreadReturnTrace.recordIfSampling("feed scrolling")
+                foldSearchIfEmpty()
+            }
         }
         .onScrollGeometryChange(for: Bool.self) { geometry in
             geometry.contentOffset.y + geometry.contentInsets.top <= 1
@@ -391,7 +394,10 @@ struct FeedView: View {
                                      allowsPullAfterScroll: true))
         .gesture(TapGesture().onEnded { foldSearchIfEmpty() },
                  including: isSearchExpanded && !isSearch ? .all : .subviews)
-        .onAppear { isSearchFocused = false }
+        .onAppear {
+            ThreadReturnTrace.recordIfSampling("feed appeared")
+            isSearchFocused = false
+        }
         .onDisappear {
             isSearchFocused = false
             foldSearchIfEmpty()

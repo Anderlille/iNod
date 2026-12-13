@@ -258,6 +258,7 @@ struct ThreadView: View {
                     HStack(spacing: 8) {
                         if presentation == .zoom {
                             ThreadBackButton {
+                                ThreadReturnTrace.record("back button")
                                 setZoomReady(false)
                                 dismiss()
                             }

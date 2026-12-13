@@ -148,12 +148,18 @@ struct CommunityRootView: View {
     private var compactLayout: some View {
         ForumNavigationStack(
             path: $compactPath,
-            onOpenRootPost: { selectedPost = $0 }
+            onOpenRootPost: {
+                ThreadReturnTrace.record("feed opens thread")
+                selectedPost = $0
+            }
         ) {
             FeedView(scrollToTopRequest: scrollToTopRequest)
         }
         // A canvas-coloured backstop behind the compact feed, so no system background can show through.
         .background(Color.seekCanvas)
+        .onChange(of: compactPath.isEmpty) { _, empty in
+            if empty { ThreadReturnTrace.recordIfSampling("feed path empty") }
+        }
     }
 
     private func syncPresentationMode(isSplit: Bool) {
