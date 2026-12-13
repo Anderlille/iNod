@@ -14,9 +14,9 @@ enum ThreadPresentation {
 struct ThreadView: View {
     let post: PostSummary
     private let presentation: ThreadPresentation
+    private let allowsQuickReturn: Bool
     private let sharedTabRow: ReaderTabRow?
     private let onClose: (() -> Void)?
-    private let dismissReader: (() -> Void)?
     @Environment(AccountSession.self) private var account
     @Environment(\.readRecoveryID) private var readRecoveryID
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -91,16 +91,16 @@ struct ThreadView: View {
         initialPage: Int = 1,
         initialFloor: Int? = nil,
         usesZoomTransition: Bool = false,
+        allowsQuickReturn: Bool = false,
         presentation: ThreadPresentation? = nil,
         sharedTabRow: ReaderTabRow? = nil,
-        onClose: (() -> Void)? = nil,
-        dismissReader: (() -> Void)? = nil
+        onClose: (() -> Void)? = nil
     ) {
         self.post = post
+        self.allowsQuickReturn = allowsQuickReturn
         self.sharedTabRow = sharedTabRow
         self.presentation = presentation ?? (usesZoomTransition ? .zoom : .pushed)
         self.onClose = onClose
-        self.dismissReader = dismissReader
         _page = State(initialValue: max(1, initialPage))
         _requestedFloor = State(initialValue: initialFloor)
     }
@@ -260,11 +260,9 @@ struct ThreadView: View {
                 GlassEffectContainer(spacing: 8) {
                     HStack(spacing: 8) {
                         if presentation == .zoom {
-                            ThreadBackButton(isUIKitReader: dismissReader != nil) {
+                            ThreadBackButton {
                                 ThreadReturnTrace.record("back button")
-                                setZoomReady(false)
-                                if let dismissReader { dismissReader() }
-                                else { dismiss() }
+                                returnFromZoom()
                             }
                             .frame(width: 44, height: 44)
                             .glassEffect(.regular.interactive(), in: .circle)
@@ -334,7 +332,7 @@ struct ThreadView: View {
         }
         .background {
             if presentation == .zoom {
-                ThreadTransitionObserver(onReady: setZoomReady)
+                ThreadTransitionObserver(onReady: setZoomReady, onQuickReturn: allowsQuickReturn ? returnFromZoom : nil)
                     .allowsHitTesting(false)
             }
         }
@@ -555,6 +553,11 @@ struct ThreadView: View {
             guard !Task.isCancelled, loadedKey == key, account.revision == revision, threadKind == kind else { return }
             gallery = result
         }
+    }
+
+    private func returnFromZoom() {
+        setZoomReady(false)
+        dismiss()
     }
 
     private func setZoomReady(_ ready: Bool) {

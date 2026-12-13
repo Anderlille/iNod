@@ -6,14 +6,13 @@ enum ThreadReturnTrace {
     private static var entries: [String] = []
     private static var sampling: Task<Void, Never>?
     private static weak var lastNavigation: UINavigationController?
-    private static weak var modalReader: UIViewController?
     private static weak var feedList: UIScrollView?
     private static var sampleUntil: TimeInterval = 0
     private static var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
 
     static var text: String {
         guard !entries.isEmpty else { return "" }
-        return (["Zoom return v3 · iOS \(UIDevice.current.systemVersion) · ms"] + entries).joined(separator: "\n")
+        return (["Zoom return v4 · iOS \(UIDevice.current.systemVersion) · ms"] + entries).joined(separator: "\n")
     }
 
     static func trackFeed(_ list: UIScrollView) {
@@ -29,18 +28,12 @@ enum ThreadReturnTrace {
         if now < sampleUntil { record(event()) }
     }
 
-    static func observeModal(_ reader: UIViewController, from navigation: UINavigationController) {
-        modalReader = reader
-        lastNavigation = navigation
-        observe(navigation)
-    }
-
     static func observe(_ navigation: UINavigationController?) {
         // A disappearing child can lose its navigationController before the
         // pop completes. Keep sampling the original stack across that handoff.
-        if let navigation, navigation.tabBarController != nil {
+        if let navigation {
             lastNavigation = navigation
-        } else if navigation == nil {
+        } else {
             record("child detached; previous stack available=\(lastNavigation != nil)")
         }
         let start = now
@@ -72,10 +65,6 @@ enum ThreadReturnTrace {
     }
 
     private static func snapshot() -> String {
-        if let reader = modalReader, reader.presentingViewController != nil {
-            let transition = reader.transitionCoordinator
-            return "UIKit presented=\(reader.viewIfLoaded?.window != nil) dismissing=\(reader.isBeingDismissed) transition=\(transition != nil) interactive=\(transition?.isInteractive == true)"
-        }
         guard let nav = lastNavigation else { return "stack unavailable" }
         guard let window = nav.viewIfLoaded?.window else { return "stack off window" }
         guard window.windowScene?.activationState == .foregroundActive else { return "scene inactive" }

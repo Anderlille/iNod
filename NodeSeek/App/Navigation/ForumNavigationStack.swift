@@ -24,8 +24,7 @@ private struct PushedTabBarVisibility: ViewModifier {
 
 struct ForumNavigationStack<Content: View>: View {
     var path: Binding<NavigationPath>? = nil
-    /// Return true when a reader has already presented this post outside the stack.
-    var onOpenRootPost: ((PostSummary) -> Bool)? = nil
+    var onOpenRootPost: ((PostSummary) -> Void)? = nil
     @ViewBuilder let content: () -> Content
     @Environment(AccountSession.self) private var account
     @Environment(\.keepsTabBarVisible) private var keepsTabBarVisible
@@ -48,7 +47,7 @@ struct ForumNavigationStack<Content: View>: View {
                     if keepsTabBarVisible {
                         ThreadView(post: post)
                     } else {
-                        ThreadView(post: post, usesZoomTransition: true)
+                        ThreadView(post: post, usesZoomTransition: true, allowsQuickReturn: onOpenRootPost != nil)
                             .navigationTransition(.zoom(sourceID: post.id, in: postTransition))
                     }
                 }
@@ -76,7 +75,7 @@ struct ForumNavigationStack<Content: View>: View {
         .environment(\.openMemberDestination, MemberNavigationAction { activePath.wrappedValue.append($0) })
         .environment(\.openAccountPost, AccountPostNavigationAction { activePath.wrappedValue.append($0) })
         .environment(\.openPost, PostNavigationAction { post in
-            if activePath.wrappedValue.isEmpty, onOpenRootPost?(post) == true { return }
+            if activePath.wrappedValue.isEmpty { onOpenRootPost?(post) }
             activePath.wrappedValue.append(post)
         })
         .environment(\.postTransitionNamespace, postTransition)

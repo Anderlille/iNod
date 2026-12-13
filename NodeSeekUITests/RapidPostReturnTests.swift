@@ -2,25 +2,6 @@ import XCTest
 
 @MainActor
 final class RapidPostReturnTests: XCTestCase {
-    func testFeedZoomSettingSwitchesReaderAndReturnsToCard() {
-        continueAfterFailure = false
-        for useUIKit in [true, false] {
-            let app = ForumFixture.launch(extraArguments: [
-                "--ui-test-zoom-route", "-feed.useUIKitZoom", useUIKit ? "YES" : "NO"
-            ])
-            let card = ForumFixture.postCard(ForumFixture.threadTitle, in: app)
-            XCTAssertTrue(card.waitForExistence(timeout: 8))
-            card.tap()
-            let back = app.buttons[useUIKit ? "uikit-zoom-back" : "swiftui-zoom-back"]
-            XCTAssertTrue(back.waitForExistence(timeout: 5))
-            XCTAssertTrue(ForumFixture.threadText("周六下午两点开始读书。", in: app).waitForExistence(timeout: 5))
-            back.tap()
-            XCTAssertTrue(card.wait(for: \.isHittable, toEqual: true, timeout: 3))
-            XCTAssertTrue(ForumFixture.tab("社区", in: app).isHittable)
-            app.terminate()
-        }
-    }
-
     func testQuickReturnWhileReadingRestoresBottomTabs() {
         continueAfterFailure = false
         let app = ForumFixture.launch(signedInAsAuthor: true, responseSteps: [
@@ -51,6 +32,8 @@ final class RapidPostReturnTests: XCTestCase {
         XCTAssertTrue(card.isHittable)
         XCTAssertTrue(ForumFixture.tab("社区", in: app).isHittable)
         XCTAssertFalse(app.buttons["返回"].exists)
+        ForumFixture.tab("通知", in: app).tap()
+        XCTAssertTrue(app.buttons["私聊"].waitForExistence(timeout: 2))
     }
 
     func testQuickReturnFromReopenedPostKeepsFeedScrollable() {
