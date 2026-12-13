@@ -32,8 +32,6 @@ final class RapidPostReturnTests: XCTestCase {
         XCTAssertTrue(card.isHittable)
         XCTAssertTrue(ForumFixture.tab("社区", in: app).isHittable)
         XCTAssertFalse(app.buttons["返回"].exists)
-        ForumFixture.tab("通知", in: app).tap()
-        XCTAssertTrue(app.buttons["私聊"].waitForExistence(timeout: 2))
     }
 
     func testQuickReturnFromReopenedPostKeepsFeedScrollable() {

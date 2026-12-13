@@ -14,7 +14,6 @@ enum ThreadPresentation {
 struct ThreadView: View {
     let post: PostSummary
     private let presentation: ThreadPresentation
-    private let allowsQuickReturn: Bool
     private let sharedTabRow: ReaderTabRow?
     private let onClose: (() -> Void)?
     @Environment(AccountSession.self) private var account
@@ -91,13 +90,11 @@ struct ThreadView: View {
         initialPage: Int = 1,
         initialFloor: Int? = nil,
         usesZoomTransition: Bool = false,
-        allowsQuickReturn: Bool = false,
         presentation: ThreadPresentation? = nil,
         sharedTabRow: ReaderTabRow? = nil,
         onClose: (() -> Void)? = nil
     ) {
         self.post = post
-        self.allowsQuickReturn = allowsQuickReturn
         self.sharedTabRow = sharedTabRow
         self.presentation = presentation ?? (usesZoomTransition ? .zoom : .pushed)
         self.onClose = onClose
@@ -262,7 +259,8 @@ struct ThreadView: View {
                         if presentation == .zoom {
                             ThreadBackButton {
                                 ThreadReturnTrace.record("back button")
-                                returnFromZoom()
+                                setZoomReady(false)
+                                dismiss()
                             }
                             .frame(width: 44, height: 44)
                             .glassEffect(.regular.interactive(), in: .circle)
@@ -332,7 +330,7 @@ struct ThreadView: View {
         }
         .background {
             if presentation == .zoom {
-                ThreadTransitionObserver(onReady: setZoomReady, onQuickReturn: allowsQuickReturn ? returnFromZoom : nil)
+                ThreadTransitionObserver(onReady: setZoomReady)
                     .allowsHitTesting(false)
             }
         }
@@ -553,11 +551,6 @@ struct ThreadView: View {
             guard !Task.isCancelled, loadedKey == key, account.revision == revision, threadKind == kind else { return }
             gallery = result
         }
-    }
-
-    private func returnFromZoom() {
-        setZoomReady(false)
-        dismiss()
     }
 
     private func setZoomReady(_ ready: Bool) {

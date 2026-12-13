@@ -47,7 +47,7 @@ struct ForumNavigationStack<Content: View>: View {
                     if keepsTabBarVisible {
                         ThreadView(post: post)
                     } else {
-                        ThreadView(post: post, usesZoomTransition: true, allowsQuickReturn: onOpenRootPost != nil)
+                        ThreadView(post: post, usesZoomTransition: true)
                             .navigationTransition(.zoom(sourceID: post.id, in: postTransition))
                     }
                 }

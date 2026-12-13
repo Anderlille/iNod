@@ -12,7 +12,7 @@ enum ThreadReturnTrace {
 
     static var text: String {
         guard !entries.isEmpty else { return "" }
-        return (["Zoom return v4 · iOS \(UIDevice.current.systemVersion) · ms"] + entries).joined(separator: "\n")
+        return (["Zoom return v2 · iOS \(UIDevice.current.systemVersion) · ms"] + entries).joined(separator: "\n")
     }
 
     static func trackFeed(_ list: UIScrollView) {
