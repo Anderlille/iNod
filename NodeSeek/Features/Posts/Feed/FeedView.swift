@@ -44,11 +44,12 @@ struct FeedView: View {
     @State private var showsPinnedPosts = false
     /// Which pinned post the opened carousel is showing, for the dots inside the bar.
     @State private var pinnedCurrentID: Int?
-    /// The iPhone's own pull to refresh, which keeps the list still while it loads.
+    /// Keep the reader's current rows until they return to the top.
+    @State private var pendingRefresh: (request: String, result: FeedPage)?
     @State private var isPullRefreshing = false
     @State private var isAtTop = false
     @Namespace private var feedViewport
-    @State private var firstCardTop: CGFloat?
+    @State private var pinnedBarBottom: CGFloat?
     @State private var isSearchExpanded = false
     @FocusState private var isSearchFocused: Bool
     @ScaledMetric(relativeTo: .body) private var actionSymbolSize = 20.0
@@ -250,6 +251,9 @@ struct FeedView: View {
         let matchesVisibility = loadedKey?.kind == feedKind
         let isSwitchingVisibility = !matchesVisibility && (!isSearch || !submittedQuery.isEmpty)
         let verticalMargin: CGFloat = recommended ? 8 : 6
+        let hasPins = matchesVisibility && !pinnedPosts.isEmpty
+        let viewport = feedViewport
+        let atTop = isAtTop
         return List {
             if let error, hasContent {
                 topMargin(visualHeight: verticalMargin)
@@ -274,6 +278,12 @@ struct FeedView: View {
                                 }
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
+                            .background { FeedTopBoundary().allowsHitTesting(false) }
+                            .onGeometryChange(for: CGFloat?.self) { proxy in
+                                atTop ? proxy.frame(in: .named(viewport)).maxY : nil
+                            } action: { bottom in
+                                if let bottom, bottom > 0 { pinnedBarBottom = bottom }
+                            }
                             .listRowSeparator(.hidden)
                             .listRowBackground(Color.clear)
                             .listRowInsets(EdgeInsets(top: PostRow.listVerticalInset, leading: 16,
@@ -356,12 +366,23 @@ struct FeedView: View {
             geometry.contentOffset.y + geometry.contentInsets.top <= 1
         } action: { _, atTop in
             isAtTop = atTop
+            if atTop, let pending = pendingRefresh {
+                pendingRefresh = nil
+                if pending.request == requestKey {
+                    // A pagination request for the previous rows may still be in flight.
+                    if isLoadingMore {
+                        loadID = UUID()
+                        isLoadingMore = false
+                        isLoading = false
+                    }
+                    replaceFirstPage(pending.result)
+                }
+            }
         }
-        .coordinateSpace(name: feedViewport)
+        .coordinateSpace(name: viewport)
         .modifier(PhonePullToRefresh(isRefreshing: isPullRefreshing, isAtTop: isAtTop,
                                      action: { await refreshFromMenu() },
-                                     // Centre the original badge just inside the first card's top edge.
-                                     indicatorOffset: firstCardTop.map { max(0, $0 - SeekRefreshBadge.diameter / 2 + 1) } ?? 8))
+                                     indicatorOffset: hasPins ? (pinnedBarBottom ?? (verticalMargin + PostRow.listVerticalInset + 22)) + 4 : 8))
         .gesture(TapGesture().onEnded { foldSearchIfEmpty() },
                  including: isSearchExpanded && !isSearch ? .all : .subviews)
         .onAppear { isSearchFocused = false }
@@ -399,7 +420,7 @@ struct FeedView: View {
         guard !isPullRefreshing else { return }
         isPullRefreshing = true
         defer { isPullRefreshing = false }
-        await load(reset: true, force: true)
+        await load(reset: true, force: true, fromPull: true)
     }
 
     private func postRow(_ post: PostSummary) -> some View {
@@ -418,18 +439,11 @@ struct FeedView: View {
 
     private func postButton(_ post: PostSummary) -> some View {
         let isSelected = selectedPostID == post.id
-        let viewport = feedViewport
-        let atTop = isAtTop
-        let firstID = showsPinnedPosts && !pinnedPosts.isEmpty ? pinnedPosts.first?.id : posts.first?.id
         return Button { selectPost(post) } label: { PostRow(post: post, isSelected: isSelected) }
             .buttonStyle(.seekCard)
             .background {
-                if post.id == firstID {
-                    Color.clear.onGeometryChange(for: CGFloat?.self) { proxy in
-                        atTop ? proxy.frame(in: .named(viewport)).minY : nil
-                    } action: { top in
-                        if let top, top >= 0 { firstCardTop = top }
-                    }
+                if SeekDevice.isPhone, pinnedPosts.isEmpty, post.id == posts.first?.id {
+                    FeedTopBoundary().allowsHitTesting(false)
                 }
             }
             .hoverEffect(.highlight)
@@ -561,7 +575,15 @@ struct FeedView: View {
         return .search(query: submittedQuery, category: category, sort: sort, page: page)
     }
 
-    private func load(reset: Bool, force: Bool = false, recovering: Bool = false) async {
+    private func replaceFirstPage(_ result: FeedPage) {
+        posts = result.posts
+        pinnedPosts = result.pinnedPosts
+        page = 1
+        hasNextPage = result.hasNextPage
+        nextPageError = nil
+    }
+
+    private func load(reset: Bool, force: Bool = false, recovering: Bool = false, fromPull: Bool = false) async {
         let key = firstPageKey
         let request = requestKey
         let force = force || (loadedRefreshID != nil && loadedRefreshID != refreshID)
@@ -571,6 +593,7 @@ struct FeedView: View {
             guard !isLoading, hasNextPage, error == nil, loadedKey == key, loadedRefreshID == refreshID else { return }
         }
         let operation = UUID()
+        if reset { pendingRefresh = nil }
         loadID = operation
         defer {
             if loadID == operation {
@@ -609,8 +632,12 @@ struct FeedView: View {
             // The retry refreshed the cache. Don't replace several pages under the reader.
             if recovering && hasContent && (page > 1 || !isAtTop) { return }
             if reset {
-                posts = result.posts
-                pinnedPosts = result.pinnedPosts
+                if fromPull && !isAtTop && hasContent {
+                    pendingRefresh = (request, result)
+                } else {
+                    replaceFirstPage(result)
+                }
+                return
             } else {
                 var pinnedIDs = Set(pinnedPosts.map(\.id))
                 let newPins = result.pinnedPosts.filter { pinnedIDs.insert($0.id).inserted }

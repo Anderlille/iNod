@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// The iPhone's pull to refresh with a fixed indicator.
 ///
@@ -63,14 +64,14 @@ struct PhonePullToRefresh: ViewModifier {
         if SeekDevice.isPhone {
             content
                 // Freeze the list while the gesture owns the pull, so no row is dragged down.
-                .scrollDisabled(drag.ownsPull || (isRefreshing && isAtTop))
+                .scrollDisabled(drag.ownsPull && !drag.blocked && !isRefreshing)
                 .sensoryFeedback(trigger: isArmed) { wasArmed, armed in
                     // One tap only, at the moment the pull becomes long enough to refresh.
                     armed && !wasArmed ? .impact(weight: .light, intensity: 0.7) : nil
                 }
                 .simultaneousGesture(
                     // Observe touch-down before the list can travel the first few points.
-                    DragGesture(minimumDistance: 0)
+                    DragGesture(minimumDistance: 0, coordinateSpace: .global)
                         .updating($dragActive) { _, active, _ in active = true }
                         .onChanged { value in
                             drag.update(value.translation, atTop: isAtTop, refreshing: isRefreshing)
@@ -97,6 +98,33 @@ struct PhonePullToRefresh: ViewModifier {
                 }
         } else {
             content
+        }
+    }
+}
+
+/// Observe the feed's vertical list from its first row. A gesture that starts upwards
+/// is a normal scroll, even when it reverses and reaches the top without lifting.
+struct FeedTopBoundary: UIViewRepresentable {
+    func makeUIView(context: Context) -> Probe { Probe() }
+    func updateUIView(_ view: Probe, context: Context) {}
+
+    final class Probe: UIView {
+        private var observation: NSKeyValueObservation?
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            observation = nil
+            guard window != nil else { return }
+            var ancestor = superview
+            while let view = ancestor, !(view is UIScrollView) { ancestor = view.superview }
+            guard let list = ancestor as? UIScrollView else { return }
+            observation = list.observe(\.contentOffset, options: [.initial, .new]) { list, _ in
+                MainActor.assumeIsolated {
+                    guard list.isTracking || list.isDragging || list.isDecelerating else { return }
+                    let top = -list.adjustedContentInset.top
+                    if list.contentOffset.y < top { list.contentOffset.y = top }
+                }
+            }
         }
     }
 }
