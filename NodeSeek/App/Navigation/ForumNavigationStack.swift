@@ -24,7 +24,6 @@ private struct PushedTabBarVisibility: ViewModifier {
 
 struct ForumNavigationStack<Content: View>: View {
     var path: Binding<NavigationPath>? = nil
-    var restoresTabBarDuringZoom = false
     var onOpenRootPost: ((PostSummary) -> Void)? = nil
     @ViewBuilder let content: () -> Content
     @Environment(AccountSession.self) private var account
@@ -41,11 +40,6 @@ struct ForumNavigationStack<Content: View>: View {
             content()
                 // Restore the root tab bar after a pop, while letting destinations set their own visibility.
                 .toolbarVisibility(activePath.wrappedValue.isEmpty ? .visible : .automatic, for: .tabBar)
-                .background {
-                    if restoresTabBarDuringZoom {
-                        FeedTabBarTransition()
-                    }
-                }
                 .memberDestinations()
                 .navigationDestination(for: AppDestination.self, destination: destination)
                 .navigationDestination(for: AccountDestination.self, destination: accountDestination)
@@ -53,8 +47,7 @@ struct ForumNavigationStack<Content: View>: View {
                     if keepsTabBarVisible {
                         ThreadView(post: post)
                     } else {
-                        ThreadView(post: post, usesZoomTransition: true,
-                                   waitForFeedZoom: restoresTabBarDuringZoom && activePath.wrappedValue.count == 1)
+                        ThreadView(post: post, usesZoomTransition: true)
                             .navigationTransition(.zoom(sourceID: post.id, in: postTransition))
                     }
                 }

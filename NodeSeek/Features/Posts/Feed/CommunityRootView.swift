@@ -148,7 +148,6 @@ struct CommunityRootView: View {
     private var compactLayout: some View {
         ForumNavigationStack(
             path: $compactPath,
-            restoresTabBarDuringZoom: true,
             onOpenRootPost: { selectedPost = $0 }
         ) {
             FeedView(scrollToTopRequest: scrollToTopRequest)

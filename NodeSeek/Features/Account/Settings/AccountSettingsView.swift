@@ -225,6 +225,13 @@ struct AccountSettingsView: View {
                 .accessibilityIdentifier("settings-sign-out-button")
                 .settingsRowStyle(alignSeparator: false)
             }
+            if !ThreadReturnTrace.text.isEmpty {
+                Section {
+                    ShareLink(item: ThreadReturnTrace.text) {
+                        Label("导出帖子返回诊断", image: .inkSharePost)
+                    }
+                }
+            }
         }
         .seekGroupedList()
         .contentMargins(.top, 12, for: .scrollContent)

@@ -2,7 +2,39 @@ import XCTest
 
 @MainActor
 final class RapidPostReturnTests: XCTestCase {
-    func testQuickReturnFromCachedPostKeepsFeedScrollable() {
+    func testQuickReturnWhileReadingRestoresBottomTabs() {
+        continueAfterFailure = false
+        let app = ForumFixture.launch(signedInAsAuthor: true, responseSteps: [
+            "https://www.nodeseek.com/post-123-1": [["delayMilliseconds": 3000]]
+        ])
+        let card = ForumFixture.postCard(ForumFixture.threadTitle, in: app)
+        XCTAssertTrue(card.waitForExistence(timeout: 8))
+        card.tap()
+        app.buttons["返回"].tap()
+        // Check the bar before any long wait for the feed could mask a late restore.
+        for name in ["社区", "通知", "我的"] {
+            XCTAssertTrue(ForumFixture.tab(name, in: app).isHittable, name)
+        }
+        XCTAssertTrue(card.isHittable)
+        ForumFixture.tab("通知", in: app).tap()
+        XCTAssertTrue(app.buttons["私聊"].waitForExistence(timeout: 2))
+    }
+
+    func testEdgeReturnWithImmediateResponseRestoresFeed() {
+        continueAfterFailure = false
+        let app = ForumFixture.launch()
+        let card = ForumFixture.postCard(ForumFixture.threadTitle, in: app)
+        XCTAssertTrue(card.waitForExistence(timeout: 8))
+        let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.45))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.45))
+        card.tap()
+        edge.press(forDuration: 0, thenDragTo: end, withVelocity: .fast, thenHoldForDuration: 0)
+        XCTAssertTrue(card.isHittable)
+        XCTAssertTrue(ForumFixture.tab("社区", in: app).isHittable)
+        XCTAssertFalse(app.buttons["返回"].exists)
+    }
+
+    func testQuickReturnFromReopenedPostKeepsFeedScrollable() {
         continueAfterFailure = false
         let opening = "周六下午两点开始读书。"
         let app = ForumFixture.launch(openingMarkdown: opening)
@@ -15,7 +47,7 @@ final class RapidPostReturnTests: XCTestCase {
         back.tap()
         XCTAssertTrue(card.wait(for: \.isHittable, toEqual: true, timeout: 3))
 
-        // Reopen with cached detail and return without waiting for the body.
+        // Reopen and return without waiting for the body.
         card.tap()
         back.tap()
         XCTAssertTrue(card.wait(for: \.isHittable, toEqual: true, timeout: 2))

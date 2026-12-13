@@ -1,7 +1,6 @@
 import NodeSeekCore
 import NodeSeekClient
 import SwiftUI
-import UIKit
 
 enum ThreadPresentation {
     /// Pushed onto a single-column feed with the card zoom transition and floating back bar.
@@ -33,7 +32,8 @@ struct ThreadView: View {
     @State private var commentPageErrors: [Int: String] = [:]
     @State private var error: (any Error)?
     @State private var isLoading = true
-    @State private var waitingForFeedZoom: Bool
+    @State private var zoomReady = false
+    private var canReadThread: Bool { presentation != .zoom || zoomReady }
     @State private var showsVerification = false
     @State private var showsSignIn = false
     @State private var browserURL: URL?
@@ -90,13 +90,11 @@ struct ThreadView: View {
         initialPage: Int = 1,
         initialFloor: Int? = nil,
         usesZoomTransition: Bool = false,
-        waitForFeedZoom: Bool = false,
         presentation: ThreadPresentation? = nil,
         sharedTabRow: ReaderTabRow? = nil,
         onClose: (() -> Void)? = nil
     ) {
         self.post = post
-        _waitingForFeedZoom = State(initialValue: waitForFeedZoom)
         self.sharedTabRow = sharedTabRow
         self.presentation = presentation ?? (usesZoomTransition ? .zoom : .pushed)
         self.onClose = onClose
@@ -259,7 +257,10 @@ struct ThreadView: View {
                 GlassEffectContainer(spacing: 8) {
                     HStack(spacing: 8) {
                         if presentation == .zoom {
-                            ThreadBackButton { dismiss() }
+                            ThreadBackButton {
+                                setZoomReady(false)
+                                dismiss()
+                            }
                             .frame(width: 44, height: 44)
                             .glassEffect(.regular.interactive(), in: .circle)
                         }
@@ -327,13 +328,13 @@ struct ThreadView: View {
             }
         }
         .background {
-            if waitingForFeedZoom {
-                ThreadAppearanceObserver { waitingForFeedZoom = false }
+            if presentation == .zoom {
+                ThreadTransitionObserver(onReady: setZoomReady)
                     .allowsHitTesting(false)
             }
         }
-        .task(id: "\(post.id)|\(showsBlocked)|\(page)|\(refreshID)|\(account.revision)|\(waitingForFeedZoom)") {
-            guard !waitingForFeedZoom, !Task.isCancelled else { return }
+        .task(id: "\(post.id)|\(showsBlocked)|\(page)|\(refreshID)|\(account.revision)|\(canReadThread)") {
+            guard canReadThread else { return }
             await load()
         }
         .menuRefreshable { await load(force: true) }
@@ -344,8 +345,8 @@ struct ThreadView: View {
             guard readRecoveryID > 0, !isLoading, let error, LoadFailure(error).canRetryRead else { return }
             await load(force: true, recovering: true)
         }
-        .task(id: requestedCommentPage) {
-            if let requestedCommentPage { await loadCommentPage(requestedCommentPage) }
+        .task(id: canReadThread ? requestedCommentPage : nil) {
+            if canReadThread, let requestedCommentPage { await loadCommentPage(requestedCommentPage) }
         }
         .task(id: reactionToPrepare?.commentID) {
             if let reactionToPrepare { await prepare(reactionToPrepare.reaction, commentID: reactionToPrepare.commentID) }
@@ -551,11 +552,18 @@ struct ThreadView: View {
         }
     }
 
+    private func setZoomReady(_ ready: Bool) {
+        guard zoomReady != ready else { return }
+        zoomReady = ready
+        // Invalidate replies from in-flight reads immediately, before SwiftUI
+        // cancels the view task. A cancelled pop will restart unfinished reads.
+        if !ready { loadID = UUID() }
+    }
+
     private func setDetail(_ value: PostDetail?) {
-        if value == nil {
-            openingGallery?.cancel()
-            for page in commentImagePages { page.cancel() }
-        }
+        if presentation == .zoom, value != nil { ThreadReturnTrace.record("apply detail") }
+        if value == nil { openingGallery?.cancel() }
+        for page in commentImagePages { page.cancel() }
         commentImagePages = value.map { [ImageGallery.prepareCommentImages($0.comments.filter { showsBlocked || !$0.blocked })] } ?? []
         pages = value.map(ThreadPages.init)
     }
@@ -754,12 +762,12 @@ struct ThreadView: View {
     }
 
     private func load(force: Bool = false, recovering: Bool = false) async {
-        guard !waitingForFeedZoom, !Task.isCancelled else { return }
+        guard canReadThread, !Task.isCancelled else { return }
         let key = account.website.threadKey(id: post.id, page: page, includeBlocked: showsBlocked, viewerID: account.user?.id)
         // A notification can be newer than the one-minute thread cache.
         let target = requestedFloor.flatMap { $0 > 0 ? $0 : nil }
         let force = force || target != nil || (loadedRefreshID != nil && loadedRefreshID != refreshID)
-        if !force, loadedKey == key, loadedRefreshID == refreshID, detail != nil, error == nil { return }
+        if !force, !isLoading, loadedKey == key, loadedRefreshID == refreshID, detail != nil, error == nil { return }
         replyStatus = nil
         replyPullArmed = false
         refreshingReplies = false
@@ -769,9 +777,15 @@ struct ThreadView: View {
             requestedCommentPage = nil
             commentPageErrors.removeAll()
         }
-        if loadedKey != key { setDetail(nil) }
+        if loadedKey != key, detail != nil { setDetail(nil) }
         loadedKey = key
-        if detail == nil, let cached: PostDetail = account.website.cached(key: key) { setDetail(cached) }
+        // A fresh memory hit is also returned by thread(). Only build a preview
+        // when a network read is needed, so reopening doesn't lay out the post twice.
+        if detail == nil,
+           force || account.website.cached(PostDetail.self, key: key, allowingStale: false) == nil,
+           let cached: PostDetail = account.website.cached(key: key) {
+            setDetail(cached)
+        }
         if let date = detail?.comments.first(where: { $0.floorIndex == 0 })?.time.date { createdDate = date }
         loadedRefreshID = refreshID
         isLoading = true
@@ -811,37 +825,6 @@ struct ThreadView: View {
             guard account.revision == sessionRevision else { return }
             if let accessError = error as? PostAccessError { showAccessError(accessError) }
             else { self.error = error }
-        }
-    }
-}
-
-/// SwiftUI's onAppear fires before the Zoom push finishes. Keep the initial layout
-/// stable until UIKit has presented the thread, even when its detail is cached.
-private struct ThreadAppearanceObserver: UIViewControllerRepresentable {
-    let didAppear: () -> Void
-
-    func makeUIViewController(context: Context) -> Controller {
-        let controller = Controller()
-        controller.didAppear = didAppear
-        return controller
-    }
-
-    func updateUIViewController(_ controller: Controller, context: Context) {
-        controller.didAppear = didAppear
-    }
-
-    final class Controller: UIViewController {
-        var didAppear: (() -> Void)?
-
-        override func viewDidAppear(_ animated: Bool) {
-            super.viewDidAppear(animated)
-            // An interrupted push can finish after the feed is already back on top.
-            if let navigation = navigationController {
-                var screen: UIViewController = self
-                while let parent = screen.parent, parent !== navigation { screen = parent }
-                guard navigation.topViewController === screen else { return }
-            }
-            didAppear?()
         }
     }
 }
