@@ -3,6 +3,23 @@ import XCTest
 @MainActor
 final class PageSwipeTests: XCTestCase {
     func testRefreshBadgeSitsFourPointsBelowPinnedBar() throws {
+        try checkRefreshBadge(afterReturningFromPost: false)
+    }
+
+    func testFirstPullAfterReturningFromPostShowsRefreshBadge() throws {
+        try checkRefreshBadge(afterReturningFromPost: true)
+    }
+
+    func testSingleDragCanScrollToTopAndRefresh() throws {
+        try checkRefreshBadge(afterReturningFromPost: false, dragFromBelow: 280)
+    }
+
+    func testScrollDistanceDoesNotCountTowardRefresh() throws {
+        try checkRefreshBadge(afterReturningFromPost: false, dragFromBelow: 150, expectsRefresh: false)
+    }
+
+    private func checkRefreshBadge(afterReturningFromPost: Bool, dragFromBelow: CGFloat? = nil,
+                                   expectsRefresh: Bool = true) throws {
         continueAfterFailure = false
         let pin: [String: Any] = [
             "id": 400, "title": ForumFixture.announcementTitle, "author": "楼主", "authorID": 101,
@@ -13,7 +30,16 @@ final class PageSwipeTests: XCTestCase {
         post["id"] = ForumFixture.threadID
         post["title"] = ForumFixture.threadTitle
         post["pinned"] = false
-        let feed: [String: Any] = ["posts": [post], "pinnedPosts": [pin], "hasNextPage": false]
+        var posts = [post]
+        if dragFromBelow != nil {
+            for index in 1...14 {
+                var row = post
+                row["id"] = 500 + index
+                row["title"] = "读书笔记第 \(index) 篇"
+                posts.append(row)
+            }
+        }
+        let feed: [String: Any] = ["posts": posts, "pinnedPosts": [pin], "hasNextPage": false]
         let data = try JSONSerialization.data(withJSONObject: feed).base64EncodedString()
         let app = ForumFixture.launch(responseSteps: [
             "https://www.nodeseek.com/?sortBy=replyTime": [
@@ -22,15 +48,35 @@ final class PageSwipeTests: XCTestCase {
         ])
         let bar = app.buttons["展开置顶帖"]
         XCTAssertTrue(bar.waitForExistence(timeout: 10))
-        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
-        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 140)))
+        if afterReturningFromPost {
+            ForumFixture.postCard(ForumFixture.threadTitle, in: app).tap()
+            let back = app.buttons["返回"]
+            XCTAssertTrue(back.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            back.tap()
+            XCTAssertTrue(bar.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            // Pull immediately without scrolling away from the top and back first.
+        }
+        if dragFromBelow != nil {
+            let middle = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+            middle.press(forDuration: 0.1, thenDragTo: middle.withOffset(CGVector(dx: 0, dy: -120)),
+                         withVelocity: .slow, thenHoldForDuration: 0.4)
+            XCTAssertFalse(bar.isHittable)
+        }
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.32))
+        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: dragFromBelow ?? 140)),
+                    withVelocity: .slow, thenHoldForDuration: 0.2)
         let badge = app.descendants(matching: .any)["refresh-badge"]
+        if !expectsRefresh {
+            XCTAssertTrue(bar.wait(for: \.isHittable, toEqual: true, timeout: 2))
+            XCTAssertFalse(badge.waitForExistence(timeout: 1))
+            return
+        }
         XCTAssertTrue(badge.waitForExistence(timeout: 4))
         let frame = badge.frame
         XCTAssertEqual(frame.minY - bar.frame.maxY, 4, accuracy: 1)
         XCTAssertEqual(frame.midX, bar.frame.midX, accuracy: 1)
         XCTAssertEqual(frame.height, 22, accuracy: 1)
-        capture(app, named: "feed-refresh-below-pins")
+        capture(app, named: afterReturningFromPost ? "feed-refresh-after-return" : "feed-refresh-below-pins")
     }
 
     func testSwipingLeftOnThreadOpensAuthorProfile() {

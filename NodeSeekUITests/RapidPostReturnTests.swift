@@ -2,19 +2,28 @@ import XCTest
 
 @MainActor
 final class RapidPostReturnTests: XCTestCase {
-    func testBackDuringZoomDiagnosticWait() {
+    func testQuickReturnFromCachedPostKeepsFeedScrollable() {
         continueAfterFailure = false
         let opening = "周六下午两点开始读书。"
         let app = ForumFixture.launch(openingMarkdown: opening)
         let card = ForumFixture.postCard(ForumFixture.threadTitle, in: app)
         XCTAssertTrue(card.waitForExistence(timeout: 8))
         card.tap()
-        let waiting = ForumFixture.element("zoom-test-wait", in: app)
-        XCTAssertTrue(waiting.waitForExistence(timeout: 2))
-        XCTAssertFalse(ForumFixture.threadText(opening, in: app).exists)
-        app.buttons["返回"].tap()
+        let body = ForumFixture.threadText(opening, in: app)
+        XCTAssertTrue(body.waitForExistence(timeout: 5))
+        let back = app.buttons["返回"]
+        back.tap()
+        XCTAssertTrue(card.wait(for: \.isHittable, toEqual: true, timeout: 3))
+
+        // Reopen with cached detail and return without waiting for the body.
+        card.tap()
+        back.tap()
         XCTAssertTrue(card.wait(for: \.isHittable, toEqual: true, timeout: 2))
         XCTAssertTrue(ForumFixture.tab("社区", in: app).isHittable)
+        let second = ForumFixture.postCard(ForumFixture.announcementTitle, in: app)
+        let before = second.frame.minY
+        app.swipeUp()
+        XCTAssertTrue(!second.isHittable || second.frame.minY < before)
     }
 
     func testCanReturnFromAPostByTappingBackOrSwipingDown() {

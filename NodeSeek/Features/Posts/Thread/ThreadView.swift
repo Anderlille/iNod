@@ -1,7 +1,7 @@
 import NodeSeekCore
 import NodeSeekClient
-import OSLog
 import SwiftUI
+import UIKit
 
 enum ThreadPresentation {
     /// Pushed onto a single-column feed with the card zoom transition and floating back bar.
@@ -33,10 +33,7 @@ struct ThreadView: View {
     @State private var commentPageErrors: [Int: String] = [:]
     @State private var error: (any Error)?
     @State private var isLoading = true
-    // Temporary Zoom diagnostic. Delay only the initial read, including the memory cache.
-    private static let zoomLog = Logger(subsystem: "iNod", category: "ZoomDiag")
-    private enum ZoomTest { case off, waiting, started }
-    @State private var zoomTest: ZoomTest
+    @State private var waitingForFeedZoom: Bool
     @State private var showsVerification = false
     @State private var showsSignIn = false
     @State private var browserURL: URL?
@@ -93,13 +90,13 @@ struct ThreadView: View {
         initialPage: Int = 1,
         initialFloor: Int? = nil,
         usesZoomTransition: Bool = false,
-        diagnoseQuickReturn: Bool = false,
+        waitForFeedZoom: Bool = false,
         presentation: ThreadPresentation? = nil,
         sharedTabRow: ReaderTabRow? = nil,
         onClose: (() -> Void)? = nil
     ) {
         self.post = post
-        _zoomTest = State(initialValue: diagnoseQuickReturn ? .waiting : .off)
+        _waitingForFeedZoom = State(initialValue: waitForFeedZoom)
         self.sharedTabRow = sharedTabRow
         self.presentation = presentation ?? (usesZoomTransition ? .zoom : .pushed)
         self.onClose = onClose
@@ -137,9 +134,7 @@ struct ThreadView: View {
                         }
                     }
                     if isLoading && detail == nil {
-                        ProgressView(zoomTest == .waiting ? "诊断中 · 2 秒后读取帖子" : "正在读取帖子")
-                            .accessibilityIdentifier(zoomTest == .waiting ? "zoom-test-wait" : "thread-loading")
-                            .frame(maxWidth: .infinity).padding(40)
+                        ProgressView("正在读取帖子").frame(maxWidth: .infinity).padding(40)
                     }
                     if let original = detail?.comments.first(where: { $0.floorIndex == 0 }), showsBlocked || !original.blocked {
                         commentView(original, showsHeader: false)
@@ -331,19 +326,14 @@ struct ThreadView: View {
                 }
             }
         }
-        .task(id: "\(post.id)|\(showsBlocked)|\(page)|\(refreshID)|\(account.revision)") {
-            if zoomTest == .waiting {
-                Self.zoomLog.notice("ZoomDiag wait.begin")
-                do {
-                    try await Task.sleep(for: .seconds(2))
-                    try Task.checkCancellation()
-                } catch {
-                    Self.zoomLog.notice("ZoomDiag wait.cancelled before detail read")
-                    return
-                }
-                zoomTest = .started
-                Self.zoomLog.notice("ZoomDiag detail.begin")
+        .background {
+            if waitingForFeedZoom {
+                ThreadAppearanceObserver { waitingForFeedZoom = false }
+                    .allowsHitTesting(false)
             }
+        }
+        .task(id: "\(post.id)|\(showsBlocked)|\(page)|\(refreshID)|\(account.revision)|\(waitingForFeedZoom)") {
+            guard !waitingForFeedZoom, !Task.isCancelled else { return }
             await load()
         }
         .menuRefreshable { await load(force: true) }
@@ -361,10 +351,6 @@ struct ThreadView: View {
             if let reactionToPrepare { await prepare(reactionToPrepare.reaction, commentID: reactionToPrepare.commentID) }
         }
         .onDisappear {
-            if zoomTest != .off {
-                let waiting = zoomTest == .waiting
-                Self.zoomLog.notice("ZoomDiag disappear waiting=\(waiting, privacy: .public)")
-            }
             refreshingReplies = false
             replyPullArmed = false
             openingGallery?.cancel()
@@ -768,6 +754,7 @@ struct ThreadView: View {
     }
 
     private func load(force: Bool = false, recovering: Bool = false) async {
+        guard !waitingForFeedZoom, !Task.isCancelled else { return }
         let key = account.website.threadKey(id: post.id, page: page, includeBlocked: showsBlocked, viewerID: account.user?.id)
         // A notification can be newer than the one-minute thread cache.
         let target = requestedFloor.flatMap { $0 > 0 ? $0 : nil }
@@ -824,6 +811,37 @@ struct ThreadView: View {
             guard account.revision == sessionRevision else { return }
             if let accessError = error as? PostAccessError { showAccessError(accessError) }
             else { self.error = error }
+        }
+    }
+}
+
+/// SwiftUI's onAppear fires before the Zoom push finishes. Keep the initial layout
+/// stable until UIKit has presented the thread, even when its detail is cached.
+private struct ThreadAppearanceObserver: UIViewControllerRepresentable {
+    let didAppear: () -> Void
+
+    func makeUIViewController(context: Context) -> Controller {
+        let controller = Controller()
+        controller.didAppear = didAppear
+        return controller
+    }
+
+    func updateUIViewController(_ controller: Controller, context: Context) {
+        controller.didAppear = didAppear
+    }
+
+    final class Controller: UIViewController {
+        var didAppear: (() -> Void)?
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            // An interrupted push can finish after the feed is already back on top.
+            if let navigation = navigationController {
+                var screen: UIViewController = self
+                while let parent = screen.parent, parent !== navigation { screen = parent }
+                guard navigation.topViewController === screen else { return }
+            }
+            didAppear?()
         }
     }
 }

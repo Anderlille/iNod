@@ -276,13 +276,20 @@ struct FeedView: View {
                                 }
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .background { FeedTopBoundary().allowsHitTesting(false) }
-                            .onGeometryChange(for: CGFloat?.self) { proxy in
-                                atTop ? proxy.frame(in: .global).maxY : nil
-                            } action: { bottom in
-                                pinnedBarBottomGlobal = bottom
+                            .background {
+                                FeedTopBoundary().allowsHitTesting(false)
+                                if atTop {
+                                    GeometryReader { proxy in
+                                        let bottom = proxy.frame(in: .global).maxY
+                                        Color.clear
+                                            // Returning from a post can reveal the exact same frame.
+                                            // Restore it on appearance even if no geometry changed.
+                                            .onAppear { recordPinnedBottom(bottom) }
+                                            .onChange(of: bottom) { _, value in recordPinnedBottom(value) }
+                                    }
+                                    .allowsHitTesting(false)
+                                }
                             }
-                            .onDisappear { pinnedBarBottomGlobal = nil }
                             .listRowSeparator(.hidden)
                             .listRowBackground(Color.clear)
                             .listRowInsets(EdgeInsets(top: PostRow.listVerticalInset, leading: 16,
@@ -380,7 +387,8 @@ struct FeedView: View {
         }
         .modifier(PhonePullToRefresh(isRefreshing: isPullRefreshing, isAtTop: isAtTop,
                                      action: { await refreshFromMenu() },
-                                     placement: hasPins ? .belowPins(pinnedBarBottomGlobal) : .top))
+                                     placement: hasPins ? .belowPins(pinnedBarBottomGlobal) : .top,
+                                     allowsPullAfterScroll: true))
         .gesture(TapGesture().onEnded { foldSearchIfEmpty() },
                  including: isSearchExpanded && !isSearch ? .all : .subviews)
         .onAppear { isSearchFocused = false }
@@ -391,6 +399,11 @@ struct FeedView: View {
         #if DEBUG
         .modifier(UITestPostOpener(posts: posts, isEnabled: !isSearch && !recommended && !isLinkedPage))
         #endif
+    }
+
+    private func recordPinnedBottom(_ bottom: CGFloat) {
+        guard bottom.isFinite, bottom > 0, bottom != pinnedBarBottomGlobal else { return }
+        pinnedBarBottomGlobal = bottom
     }
 
     @ViewBuilder private func topMargin(visualHeight: CGFloat) -> some View {

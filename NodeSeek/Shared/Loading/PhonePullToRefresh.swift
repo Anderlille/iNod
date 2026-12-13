@@ -15,6 +15,7 @@ struct PhonePullToRefresh: ViewModifier {
         case belowPins(CGFloat?)
     }
     var placement: Placement = .top
+    var allowsPullAfterScroll = false
 
     @GestureState private var dragActive = false
     @State private var drag = PullDrag()
@@ -24,30 +25,49 @@ struct PhonePullToRefresh: ViewModifier {
         var ownsPull = false
         var blocked = false
         var distance: CGFloat = 0
+        var origin: CGSize? = .zero
+        var checkedDirection = false
 
-        mutating func update(_ translation: CGSize, atTop: Bool, refreshing: Bool) {
-            // A scroll that reaches the top must stay a scroll until the next touch.
+        mutating func update(_ translation: CGSize, atTop: Bool, refreshing: Bool, allowsPullAfterScroll: Bool) {
             guard !ignored else { return }
             blocked = blocked || refreshing
-            // Reversing changes progress, never ownership. Only lift-off or cancellation
-            // can hand the scroll view back to the next gesture.
+            if !checkedDirection, max(abs(translation.width), abs(translation.height)) >= 8 {
+                checkedDirection = true
+                if abs(translation.width) >= abs(translation.height) {
+                    ignored = true
+                    return
+                }
+            }
+            if !ownsPull && !atTop {
+                // Do not count any of the distance used to scroll back to the top.
+                ignored = !allowsPullAfterScroll
+                origin = nil
+                return
+            }
+            guard let origin else {
+                self.origin = translation
+                return
+            }
+            let dy = translation.height - origin.height
+            let dx = translation.width - origin.width
             if ownsPull {
-                distance = max(0, translation.height)
+                distance = max(0, dy)
                 return
             }
-            if !atTop {
-                ignored = true
-                distance = 0
+            guard max(abs(dx), abs(dy)) >= 8 else { return }
+            if dy < 0 && allowsPullAfterScroll {
+                self.origin = nil
                 return
             }
-            if distance == 0 && max(abs(translation.width), abs(translation.height)) < 8 { return }
-            guard translation.height > abs(translation.width) else {
-                ignored = true
-                distance = 0
-                return
-            }
+            guard dy > abs(dx) else { ignored = true; return }
             ownsPull = true
-            distance = translation.height
+            distance = dy
+        }
+
+        func qualifiesForRelease(_ translation: CGSize, threshold: CGFloat) -> Bool {
+            guard ownsPull, let origin else { return false }
+            let dy = translation.height - origin.height
+            return dy > threshold && dy > abs(translation.width - origin.width)
         }
     }
 
@@ -77,12 +97,12 @@ struct PhonePullToRefresh: ViewModifier {
                     DragGesture(minimumDistance: 0, coordinateSpace: .global)
                         .updating($dragActive) { _, active, _ in active = true }
                         .onChanged { value in
-                            drag.update(value.translation, atTop: isAtTop, refreshing: isRefreshing)
+                            drag.update(value.translation, atTop: isAtTop, refreshing: isRefreshing,
+                                        allowsPullAfterScroll: allowsPullAfterScroll)
                         }
                         .onEnded { value in
                             defer { drag = PullDrag() }
-                            guard isArmed, value.translation.height > Self.triggerDistance,
-                                  value.translation.height > abs(value.translation.width) else { return }
+                            guard isArmed, drag.qualifiesForRelease(value.translation, threshold: Self.triggerDistance) else { return }
                             Task { await action() }
                         }
                 )
@@ -119,8 +139,7 @@ struct PhonePullToRefresh: ViewModifier {
     }
 }
 
-/// Observe the feed's vertical list from its first row. A gesture that starts upwards
-/// is a normal scroll, even when it reverses and reaches the top without lifting.
+/// Clamp overscroll while the feed hands a continuous drag over to pull-to-refresh.
 struct FeedTopBoundary: UIViewRepresentable {
     func makeUIView(context: Context) -> Probe { Probe() }
     func updateUIView(_ view: Probe, context: Context) {}

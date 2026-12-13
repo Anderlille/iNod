@@ -54,7 +54,7 @@ struct ForumNavigationStack<Content: View>: View {
                         ThreadView(post: post)
                     } else {
                         ThreadView(post: post, usesZoomTransition: true,
-                                   diagnoseQuickReturn: restoresTabBarDuringZoom && activePath.wrappedValue.count == 1)
+                                   waitForFeedZoom: restoresTabBarDuringZoom && activePath.wrappedValue.count == 1)
                             .navigationTransition(.zoom(sourceID: post.id, in: postTransition))
                     }
                 }
